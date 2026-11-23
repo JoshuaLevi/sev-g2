@@ -227,6 +227,30 @@ describe('safe confirm (one pattern on every confirm card)', () => {
   })
 })
 
+describe('the card under your finger', () => {
+  it('a higher card that arrives while you swipe waits; after 10 s without input it shows', async () => {
+    const h = harness()
+    await h.controller.boot()
+    await h.input({ type: 'select', index: 0 })
+    await h.input(down)
+    await h.input(tap)
+    await h.advance(8000)
+    expect(h.screen().name).toMatch(/^card-msg:/)
+    // Just before the made-up update falls due (30 s after the session opened), swipe.
+    await h.advance(17_500)
+    await h.input(down)
+    expect(h.text('opt')).toBe('▶ On it, back in 10 min.')
+    await h.advance(4000)
+    // The update is due now, but the card you were on stays, with your option.
+    expect(h.screen().name).toMatch(/^card-msg:/)
+    expect(h.text('opt')).toBe('▶ On it, back in 10 min.')
+    expect(h.text('dots')).toMatch(/update due$/)
+    // Ten seconds without input: the update card takes over.
+    await h.advance(11_000)
+    expect(h.screen().name).toBe('update')
+  })
+})
+
 describe('long drafts and lost answers', () => {
   const LONG_DRAFT = 'We found it, a bad config change on the price feed that went out with the 14:02 deploy, we are rolling it back now and the error rate is already dropping for most customers in Europe, next update in fifteen minutes once the rollback has finished everywhere and we have watched it'
 

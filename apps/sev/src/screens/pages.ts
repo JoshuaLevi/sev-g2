@@ -163,6 +163,8 @@ export interface CardText {
   readonly more: number
   /** Freshness or a service problem; empty when all is well. */
   readonly fresh: string
+  /** What else waits, after the count: " · update due". */
+  readonly also?: string
 }
 
 /** S4: the one message that needs you, with the default reply under it. */
@@ -176,7 +178,7 @@ export function cardPage(h: Header, c: CardText, demo: boolean): ScreenSpec {
       line(3, 'who', R[1], `${c.who} ${c.why}`, 3, BESIDE),
       lines(4, 'msg', R[2], 2, c.message, 4, BESIDE),
       line(5, 'opt', R[4], `▶ ${c.option}`, 3),
-      line(6, 'dots', R[5], c.fresh || `${dots(c.count, c.index)} ${c.index + 1} of ${c.count}${waiting}`, 2),
+      line(6, 'dots', R[5], c.fresh || `${dots(c.count, c.index)} ${c.index + 1} of ${c.count}${waiting}${c.also ?? ''}`, 2),
       line(7, 'hint', R[6], 'Swipe: other replies · Tap: choose', 1),
     ],
     SESSION_MENU,

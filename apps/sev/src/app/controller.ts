@@ -26,6 +26,8 @@ export const IDLE_MS = 15_000
 export const LISTEN_S = 15
 /** Without an answer for this long, the lens says the server is not answering. */
 export const STALE_MS = 15_000
+/** A card stays under the wearer's finger until this long without input (and at least this long on screen). */
+export const HOLD_MS = 10_000
 /** A confirm card ignores taps this long after it appears: a post goes out as the wearer. */
 export const ARM_MS = 700
 const CONFIRMING: ReadonlySet<string> = new Set(['confirm', 'notice', 'resolve'])
@@ -90,7 +92,8 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
   let lastOkAt = 0
   let lastProblem: string | null = null
   let option = 0
-  let optionFor: string | null = null
+  /** The card on the lens, and since when: a newer card waits while the wearer is on this one. */
+  let shown: { readonly card: CardView; readonly since: number } | null = null
   let pending: Pending | null = null
   let listen: ListenState | null = null
   let capture: Capture | null = null
@@ -158,7 +161,7 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
     } catch {
       // pullNow and checkStatus report their own failures.
     }
-    const ms = mode === 'setup' ? POLL_SETUP_MS : view?.card ? POLL_CARD_MS : POLL_CALM_MS
+    const ms = mode === 'setup' ? POLL_SETUP_MS : shown ? POLL_CARD_MS : POLL_CALM_MS
     schedule(ms)
   }
 
@@ -173,10 +176,7 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
         await loadChannels()
         return
       }
-      if (fresh.card?.id !== optionFor) {
-        optionFor = fresh.card?.id ?? null
-        option = 0
-      }
+      keepCard(fresh.card)
       render(false)
     } catch (error: unknown) {
       lastProblem = error instanceof Error ? error.message : 'The Sev server did not answer'
@@ -235,7 +235,7 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
     try {
       await backend.start(channel.id, notice)
       view = null
-      optionFor = null
+      shown = null
       lastInputAt = deps.now()
       go('session')
       await pullNow()
@@ -269,6 +269,7 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
     try {
       const result = await backend.post({ cardId: p.cardId, kind: p.kind, text: p.text, threadTs: p.threadTs, status: p.status, idempotencyKey: p.key })
       pending = null
+      releaseCard()
       celebrate('Posted', `${clock(result.at, tz())} · as ${session()?.userName ?? 'you'}`)
       void pullNow()
     } catch (error: unknown) {
@@ -426,7 +427,7 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
     if (!o) return
     if (o.kind === 'text') confirmFrom({ kind: 'reply', text: o.text, threadTs: card.threadTs, cardId: card.id, status: null, dest: destination(card), note: 'Tap default · no AI' })
     else if (o.kind === 'speak') void startListening('reply', card)
-    else void act(() => backend.skip(card.id), 'Skipped', 'It stays in Slack')
+    else void act(() => backend.skip(card.id).then(releaseCard), 'Skipped', 'It stays in Slack')
   }
 
   function onUpdate(g: Gesture): void {
@@ -454,16 +455,39 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
     render()
   }
 
+  /**
+   * The card under the wearer's finger stays put: while they swiped or tapped in the last 10 s,
+   * or the card is on the lens for less than 10 s, a different card (even a higher one, such
+   * as the update falling due) waits and only shows in the dots line. Post, Skip, or 10 s
+   * without input let it through.
+   */
+  function keepCard(next: CardView | null): void {
+    const now = deps.now()
+    if (shown && next?.id === shown.card.id) {
+      shown = { card: next, since: shown.since }
+      return
+    }
+    const onIt = shown !== null && (now - lastInputAt < HOLD_MS || now - shown.since < HOLD_MS)
+    if (onIt) return
+    shown = next ? { card: next, since: now } : null
+    option = 0
+  }
+
+  /** The card on the lens is done with (posted or skipped): the next one may show at once. */
+  function releaseCard(): void {
+    shown = null
+  }
+
   function onMenu(itemId: number): void {
     const s = session()
-    const card = view?.card ?? null
+    const card = shown?.card ?? null
     if (!s) return
     if (itemId === MENU.update) {
       option = 0
       go('update')
     } else if (itemId === MENU.speak) void startListening('update', null)
     else if (itemId === MENU.cadence) void act(() => backend.setCadence(nextCadence(s.cadenceMin)), `Cadence ${nextCadence(s.cadenceMin)} min`, 'Updates are due on the new rhythm')
-    else if (itemId === MENU.skip && card) void act(() => backend.skip(card.id), 'Skipped', 'It stays in Slack')
+    else if (itemId === MENU.skip && card) void act(() => backend.skip(card.id).then(releaseCard), 'Skipped', 'It stays in Slack')
     else if (itemId === MENU.react && card?.ts) void act(() => backend.react(card.ts!), 'Reacted :eyes:', `On ${card.name ?? 'the'} message in Slack`)
     else if (itemId === MENU.resolve) openResolve()
     else if (itemId === MENU.switch) void loadChannels()
@@ -487,7 +511,7 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
   function sessionPage(now: number): ScreenSpec {
     const h = header(now)
     if (!h) return messagePage('No open incident', 'Pick a channel to follow', 'tap = pick', demo)
-    const card = view?.card ?? null
+    const card = shown?.card ?? null
     const fresh = freshness(now)
     if (mode === 'update' || card?.kind === 'update') {
       const options = updateChoices()
@@ -501,7 +525,11 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
       const options = cardOptions(card)
       const o = options[option] ?? options[0]
       const who = `${card.name ?? 'Someone'}${card.role ? ` (${card.role})` : ''}`
-      return cardPage(h, { id: card.id, who, why: why[card.kind] ?? '', message: card.text ?? '', option: o ? optionLabel(o) : ' ', index: option, count: options.length, more: view?.more ?? 0, fresh }, demo)
+      // A card that waits behind the one under your finger counts in the dots line.
+      const next = view?.card ?? null
+      const waiting = next && next.id !== card.id ? (view?.more ?? 0) + 1 : (view?.more ?? 0)
+      const due = next?.kind === 'update' ? ' · update due' : ''
+      return cardPage(h, { id: card.id, who, why: why[card.kind] ?? '', message: card.text ?? '', option: o ? optionLabel(o) : ' ', index: option, count: options.length, more: waiting, fresh, also: due }, demo)
     }
     if (now - lastInputAt > IDLE_MS && !fresh) return quietPage(h, demo)
     const lastEvent = view?.lastEventAt ? `Slack: last message ${ago(view.lastEventAt, now)}` : 'Slack: following, no messages yet'
@@ -591,7 +619,7 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
         return
       case 'session':
       case 'update': {
-        const card = view?.card ?? null
+        const card = shown?.card ?? null
         if (mode === 'update' || card?.kind === 'update') return onUpdate(g)
         if (card) return onCard(card, g)
         if (g.type === 'tap') {

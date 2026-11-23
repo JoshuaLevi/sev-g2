@@ -75,6 +75,8 @@ Fixed rules, no AI (`shared/rules.ts`):
 
 A card goes away when you answer in its thread (Sev sees your own message), when you mention the asker in a top-level message after it, or when you tap Skip. Oldest first within each rank; `+2 waiting` says how many more.
 
+A card never moves under your finger. While you swiped or tapped in the last 10 s, or the card has been on the lens for less than 10 s, a newer card waits, even a higher one such as the update falling due; the dots line says `+1 waiting · update due`. It shows after you post, skip, or leave the lens alone for 10 s.
+
 ## Try it in 2 minutes (simulator, no accounts)
 
 ```bash
