@@ -198,4 +198,4 @@ Why this shape: the Events API answers inside Slack's 3 seconds because the webh
 - Claude (Opus 5.5) via OpenRouter; speech to text via OpenRouter
 - Google Drive API and Google Calendar API
 - Supabase (one key-value table) and Vercel (one function, Paris region)
-- The shared Heads Up kit in this repo: `packages/core` (lens shell, renderer, gestures, frames, mic) and `packages/server` (access code, pairing, store, OpenRouter client); Google sign-in, Drive and Calendar code adapted from Cue (`apps/work`)
+- The shared Heads Up kit in this repo, used by all four of our apps (Sev, Cue, Margin, Tilt): `packages/core` (lens shell, renderer, gestures, frames, mic, the countdown ring) and `packages/server` (access code, pairing, atomic store, once-per-tap writes, OpenRouter client). Google sign-in, Drive and Calendar code adapted from Cue (`apps/work`)

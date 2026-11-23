@@ -64,7 +64,7 @@ Row level security is on with no policies, so only the service role key (server 
 2. Settings > Functions > Function Region: **Paris (cdg1)**.
 3. Settings > Environment Variables, on Production and Preview, mark secrets Sensitive: `SEV_TOKEN_KEY`, `ACCESS_CODE`, `OPENROUTER_API_KEY`, `PUBLIC_URL=https://headsup-sev.vercel.app`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_KV_TABLE=kv_sev`, and `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` once step 8 is done. The Slack three come in step 6.
 4. Deploy. The first deploy of a new project goes to Production.
-5. While Deployment Protection is still on: `vercel curl https://headsup-sev.vercel.app/api/health` must show `"access":{"required":true,"ready":true,"problem":null}`. Only then Settings > Deployment Protection > off for this project: Slack, Google and the glasses cannot reach a protected URL.
+5. While Deployment Protection is still on: `vercel curl https://headsup-sev.vercel.app/api/health` must show `"access":{"required":true,"ready":true,"problem":null}`. The same answer says `"aiBudget":"ok"` (or `low`, `used up`) from the OpenRouter key's limit, without the amount; when it is used up the lens says `Voice budget used up · menu still works` and the tap defaults keep posting. Only then Settings > Deployment Protection > off for this project: Slack, Google and the glasses cannot reach a protected URL.
 
 `npm run vercel:check` builds the same bundle locally and proves the access rule (no keys needed).
 
