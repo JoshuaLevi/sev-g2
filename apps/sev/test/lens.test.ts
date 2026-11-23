@@ -1,0 +1,105 @@
+// Every lens page passes the hardware limits and fits its boxes, also with long names and
+// messages; the hierarchy is right (one brightest thing); the menu stays within 10 x 32 bytes.
+import { describe, expect, it } from 'vitest'
+import { validateSpec } from '@headsup/core/screens/limits'
+import type { ScreenSpec, TextSpec } from '@headsup/core/screens/spec'
+import type { Session } from '../shared/incident'
+import { calmPage, cardPage, channelRowText, confirmPage, donePage, heardPage, listenPage, messagePage, noChannelsPage, noticePage, pickPage, quietPage, resolvedPage, resolvePage, SESSION_MENU, setupPage, TILE, updatePage, type Header } from '../src/screens/pages'
+import { charsFor, textWidth } from '../src/screens/kit'
+import { followNotice } from '../shared/defaults'
+
+const LONG = 'Supercalifragilistic expialidocious message that keeps going well past what any lens line could ever show at once, and then some more words'
+const texts = (spec: ScreenSpec) => spec.containers.filter((c): c is TextSpec => c.kind === 'text' && !c.capture)
+const MISSING = /[░▓▀✓✔⏸⏱…]/
+const T0 = Date.UTC(2026, 10, 23, 13, 0, 0)
+const session: Session = { id: 's', teamId: 'T', channelId: 'C', channelName: 'inc-edge-feed-with-a-very-long-channel-name-indeed', userId: 'U', userName: 'Joshua Levi-Supercalifragilistic', status: 'investigating', startedAt: T0 - 23 * 60_000, cadenceMin: 15, lastUpdateAt: null, updateSnoozedUntil: null }
+const h: Header = { session, due: T0 + 4 * 60_000, now: T0 }
+
+function checkFits(spec: ScreenSpec) {
+  expect(validateSpec(spec), spec.name).toEqual([])
+  for (const t of texts(spec)) {
+    const lines = t.content.split('\n')
+    const capacity = Math.floor((t.height - 2 * t.padding) / 27)
+    expect(lines.length, `${spec.name}/${t.name} lines`).toBeLessThanOrEqual(Math.max(1, capacity))
+    for (const line of lines) {
+      if (/^ {4,}/.test(line)) expect(textWidth(line), `${spec.name}/${t.name}: "${line}"`).toBeLessThanOrEqual(t.width - 2 * t.padding - 10)
+      else expect(line.length, `${spec.name}/${t.name}: "${line}"`).toBeLessThanOrEqual(charsFor(t.width) + 2)
+    }
+    expect(MISSING.test(t.content), `${spec.name}/${t.name} uses a glyph the font drops`).toBe(false)
+  }
+}
+
+const allPages = (demo: boolean): ScreenSpec[] => [
+  setupPage('Sev · not connected', 'Open the phone page, code K7M2QX', LONG, demo),
+  pickPage(Array.from({ length: 25 }, (_, i) => ({ id: `C${i}`, name: `inc-${LONG.replace(/ /g, '-')}`, isPrivate: i % 2 === 0, created: T0 - i * 3_600_000 })), T0, demo),
+  noChannelsPage('inc-', null, demo),
+  noChannelsPage('inc-', LONG, demo),
+  noticePage(session.channelName, session.userName, followNotice(session.userName), 1, false, demo),
+  calmPage(h, 'Europe/Amsterdam', LONG, demo),
+  quietPage(h, demo),
+  cardPage(h, { id: 'msg:1.1', who: 'Maximiliana Supercalifragilistic (Support)', why: 'replied to you:', message: LONG, option: LONG, index: 2, count: 4, more: 12, fresh: '' }, demo),
+  cardPage(h, { id: 'msg:1.2', who: 'Maya (Support)', why: 'asks:', message: 'Customers asking, ETA?', option: 'Still investigating. Next update 14:45.', index: 0, count: 4, more: 0, fresh: LONG }, demo),
+  updatePage(h, { title: LONG, option: LONG, index: 6, count: 7, fresh: '' }, demo),
+  confirmPage({ kind: 'reply', dest: `-> #${session.channelName} · thread Maya · as ${session.userName}`, text: `${LONG} ${LONG}`, note: LONG, choice: 1, busy: false }, demo),
+  confirmPage({ kind: 'update', dest: '-> #inc-edge-feed · as Joshua', text: 'Identified · Bad config on the price feed, rolling back · Next update 15:00', note: 'Formatted by Claude · check before posting', choice: 0, busy: true }, demo),
+  listenPage(`-> #${session.channelName} · update`, 15, demo),
+  heardPage(LONG, demo),
+  resolvePage({ channel: session.channelName, duration: '2h 05m', userName: session.userName, google: true, choice: 2, busy: false }, demo),
+  resolvePage({ channel: 'inc-x', duration: '48m', userName: 'Joshua', google: false, choice: 0, busy: true }, demo),
+  resolvedPage({ ok: true, duration: '48m', docUrl: 'https://docs.google.com/x', review: { start: T0 + 86_400_000, link: null }, posted: true, problems: [LONG, LONG] }, 'Europe/Amsterdam', demo),
+  donePage('Posted', `14:31 · as ${session.userName}`, 'done-2'),
+  messagePage(LONG, LONG, 'tap = back', demo),
+]
+
+describe('lens pages', () => {
+  it('fit the limits with long content, live and DEMO', () => {
+    allPages(false).forEach(checkFits)
+    allPages(true).forEach(checkFits)
+  })
+
+  it('DEMO says so on every page that has text', () => {
+    for (const page of allPages(true).filter((p) => p.name !== 'done')) expect(texts(page).some((t) => t.content.includes('DEMO')), page.name).toBe(true)
+    for (const page of allPages(false)) expect(texts(page).some((t) => t.content.includes('DEMO')), page.name).toBe(false)
+  })
+
+  it('the card: header dim, the message brightest, the sender tile beside the words, the default under it', () => {
+    const page = cardPage(h, { id: 'msg:1.2', who: 'Maya (Support)', why: 'asks:', message: 'Customers asking, ETA?', option: 'Still investigating. Next update 14:45.', index: 0, count: 4, more: 2, fresh: '' }, false)
+    const byName = Object.fromEntries(texts(page).map((t) => [t.name, t]))
+    expect(byName.head!.content).toBe('#inc-edge-feed-with-a-... · 23m · update in 4m')
+    expect(byName.head!.brightness).toBe(2)
+    expect(byName.msg!.content).toBe('Customers asking, ETA?')
+    expect(byName.msg!.brightness).toBe(4)
+    expect(byName.opt!.content).toBe('▶ Still investigating. Next update 14:45.')
+    expect(byName.dots!.content).toBe('●○○○ 1 of 4 · +2 waiting')
+    expect(byName.hint!.brightness).toBe(1)
+    expect(texts(page).filter((t) => t.brightness === 4)).toHaveLength(1)
+    const tile = page.containers.find((c) => c.kind === 'image')!
+    expect(tile).toMatchObject({ x: TILE.x, width: 96, imageKey: 'initials-MA' })
+    expect(page.menu).toBe(SESSION_MENU)
+  })
+
+  it('the confirm card names the destination and "as" before every post', () => {
+    const page = confirmPage({ kind: 'reply', dest: '-> #inc-edge-feed · thread Maya · as Joshua', text: 'Still investigating. Next update 14:45.', note: 'A tap default · no AI', choice: 0, busy: false }, false)
+    const byName = Object.fromEntries(texts(page).map((t) => [t.name, t.content]))
+    expect(byName.dest).toBe('-> #inc-edge-feed · thread Maya · as Joshua')
+    expect(byName.choice).toBe('▶ Post       Cancel')
+  })
+
+  it('the quiet page is one small corner value', () => {
+    const page = quietPage(h, false)
+    expect(texts(page)).toHaveLength(1)
+    expect(texts(page)[0]!.content.trim()).toBe('INC 23m · upd 4m')
+    expect(texts(page)[0]!.brightness).toBe(2)
+  })
+
+  it('the menu fits: at most 10 items of at most 32 bytes', () => {
+    expect(SESSION_MENU.length).toBeLessThanOrEqual(10)
+    for (const item of SESSION_MENU) expect(new TextEncoder().encode(item.label).length).toBeLessThanOrEqual(32)
+  })
+
+  it('channel rows fit the list limit in bytes', () => {
+    const row = channelRowText({ id: 'C1', name: 'inc-édge-feed-ünïcode-'.repeat(5), isPrivate: true, created: T0 - 3 * 60_000 }, T0)
+    expect(new TextEncoder().encode(row).length).toBeLessThanOrEqual(63)
+    expect(channelRowText({ id: 'C1', name: 'inc-edge-feed', isPrivate: false, created: T0 - 3 * 60_000 }, T0)).toBe('#inc-edge-feed · opened 3m ago')
+  })
+})

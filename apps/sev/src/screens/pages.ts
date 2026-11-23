@@ -1,0 +1,276 @@
+// Every Sev lens page as a ScreenSpec. Pure: the controller decides which page, these decide
+// what is on it. Brightness carries the hierarchy: 4 the one thing, 3 detail, 2 context, 1 hints.
+// Pages that change in place (the card's option, the countdown, the confirm choice) keep their
+// containers, so the renderer upgrades text instead of rebuilding.
+import { initialsKey } from '@headsup/core/glasses/photo'
+import { image, ROWS } from '@headsup/core/screens/layout'
+import type { ContainerSpec, ListSpec, MenuItemSpec, ScreenSpec } from '@headsup/core/screens/spec'
+import { APP_NAME } from '../../shared/brand'
+import { dueWords, elapsed, STATUS_LABEL, type Session } from '../../shared/incident'
+import { ago, clock, dayLabel } from '../../shared/time'
+import type { ChannelRow, ResolveResult } from '../../shared/types'
+import { alignRight, box, charsFor, choiceRow, demoLabel, dots, fitBytes, fitLines, lensText, page, rows } from './kit'
+
+export const R = [ROWS.r0, ROWS.r1, ROWS.r2, ROWS.r3, ROWS.r4, ROWS.r5, ROWS.footer] as const
+const W = 576
+const LINE = 40
+/** The sender tile sits at the right of rows 1-3; text beside it stays narrower. */
+export const TILE = { x: 480, y: R[1], size: 96 } as const
+const BESIDE = TILE.x - 4
+
+export const MENU = { update: 1, speak: 2, cadence: 3, skip: 4, react: 5, resolve: 6, switch: 7, end: 8 } as const
+/** One menu on every session page, so moving between them never changes the menu. */
+export const SESSION_MENU: readonly MenuItemSpec[] = [
+  { id: MENU.update, label: 'Post update / status' },
+  { id: MENU.speak, label: 'Speak update' },
+  { id: MENU.cadence, label: 'Cadence 15 / 30 / 60' },
+  { id: MENU.skip, label: 'Skip this card' },
+  { id: MENU.react, label: 'React :eyes:' },
+  { id: MENU.resolve, label: 'Resolve incident' },
+  { id: MENU.switch, label: 'Switch channel' },
+  { id: MENU.end, label: 'End without doc' },
+]
+
+const line = (id: number, name: string, row: number, text: string, brightness: 0 | 1 | 2 | 3 | 4, width = W, x = 0) => box(id, name, x, row, width, LINE, fitLines(lensText(text), width, 1), brightness)
+/** A row whose spacing matters (the choice row): our own words only, so no lensText pass. */
+const raw = (id: number, name: string, row: number, text: string, brightness: 0 | 1 | 2 | 3 | 4) => box(id, name, 0, row, W, LINE, text, brightness)
+/** Channel names in headers stay short, so the time and the timer always fit. */
+const chan = (name: string) => (name.length <= 24 ? name : `${name.slice(0, 21)}...`)
+const lines = (id: number, name: string, y: number, n: number, text: string, brightness: 0 | 1 | 2 | 3 | 4, width = W, x = 0) => box(id, name, x, y, width, rows(n), fitLines(lensText(text), width, n), brightness)
+
+/** S1: first launch and every state where Sev cannot follow an incident yet. Never a black screen. */
+export function setupPage(title: string, one: string, two: string, demo: boolean): ScreenSpec {
+  return page('setup', [
+    line(1, 'title', R[0], demoLabel(title, demo), 4),
+    lines(2, 'one', R[1], 2, one, 3),
+    line(3, 'two', R[3], two, 2),
+    lines(4, 'about', R[4], 2, 'One incident, the one thing that needs you, every post confirmed first. Never a pager.', 2),
+    line(5, 'hint', R[6], 'tap = check again', 1),
+  ])
+}
+
+/** "#inc-edge-feed · opened 3m ago", trimmed to the list's 63 bytes. */
+export function channelRowText(c: ChannelRow, now: number): string {
+  const when = c.created > 0 ? `opened ${ago(c.created, now).replace(' min', 'm').replace(' h', 'h').replace(' d', 'd')}` : ''
+  return fitBytes(lensText([`#${c.name}`, c.isPrivate ? 'private' : '', when].filter(Boolean).join(' · ')), 63)
+}
+
+/** S2: pick the incident to follow (a native list: the ring or a swipe moves, a tap follows). */
+export function pickPage(channels: readonly ChannelRow[], now: number, demo: boolean): ScreenSpec {
+  const list: ListSpec = { kind: 'list', id: 2, name: 'channels', x: 0, y: R[1], width: W, height: 288 - R[1], items: channels.slice(0, 20).map((c) => channelRowText(c, now)), capture: true, padding: 6 }
+  return { name: 'pick', containers: [line(1, 'head', R[0], demoLabel('Follow which incident?', demo), 3), list], menu: [] }
+}
+
+export function noChannelsPage(prefix: string, problem: string | null, demo: boolean): ScreenSpec {
+  return page('nochannels', [
+    line(1, 'title', R[0], demoLabel(APP_NAME, demo), 2),
+    line(2, 'one', R[1], problem ?? `No channel of yours starts with "${prefix}"`, 4),
+    lines(3, 'two', R[2], 2, problem ? 'Check the phone page, then tap to try again.' : `Join or create #${prefix}... in Slack, or change the prefix on the phone page.`, 3),
+    line(4, 'hint', R[6], 'tap = check again', 1),
+  ])
+}
+
+/** The confirm before the one-line channel notice (on by default; the phone page switches it). */
+export function noticePage(channel: string, userName: string, notice: string, choice: number, busy: boolean, demo: boolean): ScreenSpec {
+  return page('notice', [
+    line(1, 'dest', R[0], `${demo ? 'DEMO ' : ''}-> #${channel} · as ${userName}`, 3),
+    lines(2, 'body', R[1], 4, notice, 3),
+    raw(3, 'choice', R[5], busy ? 'Following...' : choiceRow(['Post notice', 'No notice', 'Cancel'], choice), 4),
+    line(4, 'hint', R[6], busy ? ' ' : 'swipe = choose · tap = confirm', 1),
+  ])
+}
+
+export interface Header {
+  readonly session: Session
+  readonly due: number | null
+  readonly now: number
+}
+
+/** "#inc-edge-feed · 23m · update in 4m" */
+export function headerText(h: Header, demo: boolean): string {
+  const due = h.due === null ? '' : ` · update ${dueWords(h.due, h.now)}`
+  return demoLabel(`#${chan(h.session.channelName)} · ${elapsed(h.session.startedAt, h.now)}${due}`, demo)
+}
+
+/** S3 full: nothing needs you. */
+export function calmPage(h: Header, tz: string | undefined, fresh: string, demo: boolean): ScreenSpec {
+  const next = h.due === null ? 'No update due' : `Next update ${clock(h.due, tz)} (${dueWords(h.due, h.now)})`
+  return page(
+    'calm',
+    [
+      line(1, 'head', R[0], demoLabel(`#${chan(h.session.channelName)} · ${STATUS_LABEL[h.session.status]} · ${elapsed(h.session.startedAt, h.now)}`, demo), 3),
+      line(2, 'next', R[1], next, 3),
+      line(3, 'state', R[2], 'Nothing needs you', 4),
+      line(4, 'fresh', R[3], fresh, 2),
+      line(5, 'hint', R[6], 'Tap: post update · Menu: more', 1),
+    ],
+    SESSION_MENU,
+  )
+}
+
+/** S3 quiet: after 15 s without input, one small value in the top right corner. */
+export const CORNER = { x: W - 230, width: 230 } as const
+
+export function quietPage(h: Header, demo: boolean): ScreenSpec {
+  const upd = h.due === null ? '' : ` · upd ${dueWords(h.due, h.now).replace('in ', '').replace('due now', 'now')}`
+  const value = `INC ${elapsed(h.session.startedAt, h.now)}${upd}`
+  const containers: ContainerSpec[] = [box(1, 'corner', CORNER.x, R[0], CORNER.width, LINE, alignRight(value, CORNER.width), 2)]
+  if (demo) containers.push(box(2, 'demo', 0, R[6], 120, LINE, 'DEMO', 1))
+  return page('quiet', containers, SESSION_MENU)
+}
+
+export interface CardText {
+  readonly id: string
+  /** "Maya (Support)" */
+  readonly who: string
+  /** "asks" / "mentions you" / "replied to you" */
+  readonly why: string
+  readonly message: string
+  /** The option shown, without the marker. */
+  readonly option: string
+  readonly index: number
+  readonly count: number
+  readonly more: number
+  /** Freshness or a service problem; empty when all is well. */
+  readonly fresh: string
+}
+
+/** S4: the one message that needs you, with the default reply under it. */
+export function cardPage(h: Header, c: CardText, demo: boolean): ScreenSpec {
+  const waiting = c.more > 0 ? ` · +${c.more} waiting` : ''
+  return page(
+    `card-${c.id}`,
+    [
+      line(1, 'head', R[0], headerText(h, demo), 2),
+      image(2, 'tile', TILE.x, TILE.y, TILE.size, TILE.size, initialsKey(c.who.replace(/\(.*\)/, '').trim() || '?')),
+      line(3, 'who', R[1], `${c.who} ${c.why}`, 3, BESIDE),
+      lines(4, 'msg', R[2], 2, c.message, 4, BESIDE),
+      line(5, 'opt', R[4], `▶ ${c.option}`, 3),
+      line(6, 'dots', R[5], c.fresh || `${dots(c.count, c.index)} ${c.index + 1} of ${c.count}${waiting}`, 2),
+      line(7, 'hint', R[6], 'Swipe: other replies · Tap: choose', 1),
+    ],
+    SESSION_MENU,
+  )
+}
+
+export interface UpdateText {
+  /** "Update due · last one 15m ago" or "Post an update · due in 4m". */
+  readonly title: string
+  readonly option: string
+  readonly index: number
+  readonly count: number
+  readonly fresh: string
+}
+
+/** S6: the update is due (or you tapped the calm page). */
+export function updatePage(h: Header, u: UpdateText, demo: boolean): ScreenSpec {
+  return page(
+    'update',
+    [
+      line(1, 'head', R[0], demoLabel(`#${chan(h.session.channelName)} · ${STATUS_LABEL[h.session.status]} · ${elapsed(h.session.startedAt, h.now)}`, demo), 2),
+      line(2, 'title', R[1], u.title, 4),
+      lines(3, 'body', R[2], 2, `▶ ${u.option}`, 3),
+      line(4, 'dots', R[4], u.fresh || `${dots(u.count, u.index)} ${u.index + 1} of ${u.count}`, 2),
+      line(5, 'hint', R[6], 'Swipe: more options · Tap: choose', 1),
+    ],
+    SESSION_MENU,
+  )
+}
+
+export interface ConfirmText {
+  readonly kind: string
+  /** "-> #inc-edge-feed · thread Maya · as Joshua" */
+  readonly dest: string
+  readonly text: string
+  /** Formatted by Claude / Claude unavailable · post as spoken? / Not posted: ... */
+  readonly note: string
+  readonly choice: number
+  readonly busy: boolean
+}
+
+/** S5: before every post, the destination and the exact words. */
+export function confirmPage(c: ConfirmText, demo: boolean): ScreenSpec {
+  return page(`confirm-${c.kind}`, [
+    line(1, 'dest', R[0], `${demo ? 'DEMO ' : ''}${c.dest}`, 3),
+    lines(2, 'body', R[1], 4, c.text, 4),
+    line(3, 'note', R[4], c.note || ' ', 2),
+    raw(4, 'choice', R[5], c.busy ? 'Posting...' : choiceRow(['Post', 'Cancel'], c.choice), 4),
+    line(5, 'hint', R[6], c.busy ? ' ' : c.note.startsWith('Not posted') ? 'tap = retry · swipe = choose' : 'swipe = choose · tap = confirm', 1),
+  ])
+}
+
+/** S7: listening, with the seconds left. */
+export function listenPage(dest: string, secondsLeft: number, demo: boolean): ScreenSpec {
+  return page('listen', [
+    line(1, 'dest', R[0], `${demo ? 'DEMO ' : ''}${dest}`, 2),
+    line(2, 'title', R[2], `Listening... tap to stop (${secondsLeft} s)`, 4),
+    line(3, 'try', R[3], 'Say it once, as you would on the call', 2),
+    line(4, 'try2', R[4], '"found it, rolling back, next in fifteen"', 2),
+    line(5, 'hint', R[6], 'tap = done', 1),
+  ])
+}
+
+/** S7, after the words came back: what was heard, while Claude formats it. */
+export function heardPage(heard: string, demo: boolean): ScreenSpec {
+  return page('heard', [
+    line(1, 'title', R[0], demoLabel('Formatting with Claude...', demo), 2),
+    lines(2, 'body', R[1], 3, `Heard: ${heard}`, 3),
+    line(3, 'hint', R[6], ' ', 1),
+  ])
+}
+
+export interface ResolveText {
+  readonly channel: string
+  readonly duration: string
+  readonly userName: string
+  readonly google: boolean
+  readonly choice: number
+  readonly busy: boolean
+}
+
+export const RESOLVE_CHOICES = ['Create both', 'Only resolve', 'Cancel'] as const
+
+/** S8: resolve, with what each part does and where it goes. */
+export function resolvePage(r: ResolveText, demo: boolean): ScreenSpec {
+  return page('resolve', [
+    line(1, 'title', R[0], demoLabel(`Resolve #${r.channel}? ${r.duration}`, demo), 4),
+    line(2, 'doc', R[1], r.google ? 'Postmortem draft -> your Google Drive' : 'Google not connected: no doc', 3),
+    line(3, 'rev', R[2], r.google ? 'Review: first free 30 min -> your Calendar' : 'Connect Google on the phone page', 3),
+    line(4, 'post', R[3], `-> #${r.channel} · as ${r.userName}: Resolved`, 2),
+    raw(5, 'choice', R[5], r.busy ? 'Resolving... doc, calendar, Slack' : choiceRow(r.google ? RESOLVE_CHOICES : ['Only resolve', 'Cancel'], r.choice), 4),
+    line(6, 'hint', R[6], r.busy ? ' ' : 'swipe = choose · tap = confirm', 1),
+  ])
+}
+
+/** S9: what happened, and that the incident's data is gone. */
+export function resolvedPage(result: ResolveResult, tz: string | undefined, demo: boolean): ScreenSpec {
+  const done = [result.docUrl ? 'Doc' : '', result.review ? 'review' : ''].filter(Boolean).join(' + ')
+  const posted = result.posted ? (done ? `${done} posted in the channel` : 'Resolved message posted') : 'Not posted in Slack'
+  return page('resolved', [
+    line(1, 'title', R[0], demoLabel(`Resolved · ${result.duration}`, demo), 4),
+    line(2, 'posted', R[1], posted, 3),
+    line(3, 'rev', R[2], result.review ? `Review ${dayLabel(result.review.start, tz)} ${clock(result.review.start, tz)} on your calendar` : ' ', 3),
+    line(4, 'gone', R[3], "This incident's data is deleted", 2),
+    lines(5, 'prob', R[4], 2, result.problems.length > 0 ? `Not done: ${result.problems.join('; ')}` : ' ', 2),
+    line(6, 'hint', R[6], 'tap = pick the next incident', 1),
+  ])
+}
+
+export const FRAME_X = 216
+export const FRAME_Y = 4
+
+/** "Posted 14:31": the celebration ring with the word under it. */
+export function donePage(word: string, detail: string, frameKey: string): ScreenSpec {
+  const centred = (s: string, perChar: number) => Math.max(0, Math.round(288 - (s.length * perChar) / 2) - 6)
+  const text = fitLines(lensText(detail), W, 1)
+  const wordX = centred(word, 14)
+  const lineX = centred(text, 12)
+  return page('done', [image(1, 'frame', FRAME_X, FRAME_Y, 144, 144, frameKey), box(2, 'word', wordX, R[4] - 8, W - wordX, LINE, word, 4), box(3, 'detail', lineX, R[5], W - lineX, LINE, text, 2)])
+}
+
+export function messagePage(message: string, sub: string, hint: string, demo: boolean): ScreenSpec {
+  return page('message', [line(1, 'title', R[0], demoLabel(APP_NAME, demo), 2), lines(2, 'msg', R[1], 2, message, 4), lines(3, 'sub', R[3], 2, sub, 2), line(4, 'hint', R[6], hint, 1)])
+}
+
+/** Characters that fit beside the tile, for tests. */
+export const BESIDE_CHARS = charsFor(BESIDE)

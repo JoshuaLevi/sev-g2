@@ -1,0 +1,29 @@
+{
+  "package_id": "ai.forgewise.sev",
+  "edition": "202601",
+  "name": "Sev",
+  "author": "Forgewise",
+  "version": "0.1.0",
+  "min_app_version": "2.2.10",
+  "min_sdk_version": "0.0.16",
+  "entrypoint": "index.html",
+  "tagline": "Incident updates in one tap or one sentence",
+  "description": "An incident session you open yourself (\"open Sev\"): the one Slack message or overdue update that needs you, answered with one tap or one spoken sentence that Claude puts in your team template. Every post shows its destination and is confirmed first, then goes out as you. When you resolve, a postmortem draft lands in Google Drive and a review slot on your calendar. Not a pager; never touches your systems.",
+  "permissions": [
+    {
+      "name": "network",
+      "desc": "Talks only to the Sev server, which reaches Slack, Google and OpenRouter (speech and Claude) for you.",
+      "whitelist": [
+        "https://headsup-sev.vercel.app",
+        "http://localhost:8796"
+      ]
+    },
+    {
+      "name": "g2-microphone",
+      "desc": "Records one spoken update or reply, only after you choose Speak (Listening shows on the lens, up to 15 s). The audio goes to the Sev server for a transcript and is never kept."
+    }
+  ],
+  "supported_languages": [
+    "en"
+  ]
+}

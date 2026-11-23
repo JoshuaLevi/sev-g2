@@ -1,0 +1,33 @@
+{
+  "name": "@headsup/sev",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Incident updates in one tap or one sentence: an incident session on the Even G2, Slack posts as you after a confirm, Claude via OpenRouter for spoken updates, postmortem draft in Google Drive and a review slot in Calendar.",
+  "scripts": {
+    "dev": "vite",
+    "server": "tsx watch server/dev.ts",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "simulate": "evenhub-simulator http://localhost:5196 --automation-port 9396 --no-aid",
+    "verify:sim": "node scripts/verify-sim.mjs",
+    "check:setup": "tsx server/check-setup.ts",
+    "pack": "npm run build && evenhub pack app.json dist -o sev.ehpk",
+    "vercel:build": "node ../../packages/server/scripts/vercel-build.mjs",
+    "vercel:check": "node ../../packages/server/scripts/vercel-check.mjs",
+    "smoke:slack": "tsx scripts/smoke.ts slack",
+    "smoke:slack-events": "tsx scripts/smoke.ts slack-events",
+    "smoke:claude": "tsx scripts/smoke.ts claude",
+    "smoke:openrouter": "tsx scripts/smoke.ts openrouter",
+    "smoke:google": "tsx scripts/smoke.ts google",
+    "eval:claude": "tsx scripts/eval-claude.ts"
+  },
+  "dependencies": {
+    "@headsup/core": "*",
+    "@headsup/server": "*",
+    "@evenrealities/even_hub_sdk": "^0.0.16",
+    "hono": "^4.6.0",
+    "@hono/node-server": "^1.13.0"
+  }
+}

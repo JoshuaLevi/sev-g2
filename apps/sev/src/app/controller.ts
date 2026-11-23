@@ -1,0 +1,593 @@
+// The Sev lens: one incident session, one card at a time. Polls the server every 3 s while a
+// card is open (5 s otherwise), shows the one thing that needs you with the smart default
+// under it, and never posts without the confirm card (destination, words, Post / Cancel).
+// A double tap is the system exit dialog (the shell); hold-to-speak is not available to apps,
+// so speaking starts from a "Speak" option and stops on a tap or after 15 s.
+import type { Gesture } from '@headsup/core/glasses/input'
+import { CELEBRATION } from '@headsup/core/glasses/frames'
+import type { GlassesApp } from '@headsup/core/app/shell'
+import type { Logger } from '@headsup/core/app/log'
+import type { ScreenSpec } from '@headsup/core/screens/spec'
+import { NOTHING_HEARD } from '@headsup/core/audio/wav'
+import { followNotice, replyOptions, updateOptions, type ReplyOption, type UpdateOption } from '../../shared/defaults'
+import { elapsed, nextCadence, type Session, type Status } from '../../shared/incident'
+import { ago, clock } from '../../shared/time'
+import type { CardView, ChannelRow, NowView, ResolveResult, StatusView } from '../../shared/types'
+import { lensDraft } from '../../shared/template'
+import type { SevBackend } from '../backend'
+import type { Capture } from './capture'
+import { calmPage, cardPage, confirmPage, donePage, heardPage, listenPage, MENU, messagePage, noChannelsPage, noticePage, pickPage, quietPage, RESOLVE_CHOICES, resolvedPage, resolvePage, setupPage, updatePage, type Header } from '../screens/pages'
+
+export const POLL_CARD_MS = 3000
+export const POLL_CALM_MS = 5000
+export const POLL_SETUP_MS = 4000
+export const IDLE_MS = 15_000
+export const LISTEN_S = 15
+/** Without an answer for this long, the lens says the server is not answering. */
+export const STALE_MS = 15_000
+
+type StartTimer = (fn: () => void, ms: number) => () => void
+
+export interface ControllerDeps {
+  readonly backend: SevBackend
+  readonly capture: (mode: 'update' | 'reply') => Capture
+  readonly log: Logger
+  readonly later: StartTimer
+  readonly requestRender: (options?: { immediate?: boolean }) => void
+  readonly now: () => number
+  /** A fresh idempotency key per confirm card. */
+  readonly newKey?: () => string
+}
+
+interface Pending {
+  readonly kind: 'reply' | 'update'
+  readonly text: string
+  readonly threadTs: string | null
+  readonly cardId: string
+  readonly status: Status | null
+  readonly dest: string
+  readonly note: string
+  readonly key: string
+}
+
+type Mode = 'boot' | 'setup' | 'pick' | 'nochannels' | 'notice' | 'session' | 'update' | 'confirm' | 'listen' | 'heard' | 'resolve' | 'resolved' | 'done' | 'message'
+
+interface ListenState {
+  readonly mode: 'update' | 'reply'
+  readonly card: CardView | null
+  readonly startedAt: number
+  readonly dest: string
+}
+
+const randomKey = (): string => `k${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`
+
+const why: Readonly<Record<string, string>> = { mention: 'mentions you:', thread: 'replied to you:', question: 'asks:', update: '' }
+
+export function createController(deps: ControllerDeps): GlassesApp & { boot(): Promise<void>; refresh(): Promise<void> } {
+  const { backend, log } = deps
+  const demo = backend.demo
+  const newKey = deps.newKey ?? randomKey
+  let mode: Mode = 'boot'
+  let status: StatusView | null = null
+  let setupText: [string, string, string] = ['Sev', 'Starting...', ' ']
+  let channels: ChannelRow[] = []
+  let channelsProblem: string | null = null
+  let noticeFor: ChannelRow | null = null
+  let choice = 0
+  let busy = false
+  let view: NowView | null = null
+  let lastOkAt = 0
+  let lastProblem: string | null = null
+  let option = 0
+  let optionFor: string | null = null
+  let pending: Pending | null = null
+  let listen: ListenState | null = null
+  let capture: Capture | null = null
+  let heard = ''
+  let resolved: ResolveResult | null = null
+  let done = { word: 'Posted', detail: '', frame: 0 }
+  let message = { text: '', sub: '', hint: 'tap = back', back: 'session' as Mode }
+  let lastInputAt = deps.now()
+  let cancelPoll: (() => void) | null = null
+  let cancelTick: (() => void) | null = null
+
+  const render = (immediate = true) => deps.requestRender({ immediate })
+  const session = (): Session | null => view?.session ?? status?.session ?? null
+  const tz = (): string | undefined => view?.tz ?? status?.settings.tz
+
+  function go(next: Mode): void {
+    if (next !== mode) log.info(`mode=${next}`)
+    mode = next
+  }
+
+  function show(text: string, sub: string, back: Mode, hint = 'tap = back', ms = 0): void {
+    message = { text, sub, hint, back }
+    go('message')
+    render()
+    if (ms > 0) {
+      deps.later(() => {
+        if (mode === 'message' && message.text === text) {
+          go(message.back)
+          render()
+        }
+      }, ms)
+    }
+  }
+
+  // ---------- polling ----------
+
+  function schedule(ms: number): void {
+    cancelPoll?.()
+    cancelPoll = deps.later(() => void tick(), ms)
+  }
+
+  async function tick(): Promise<void> {
+    try {
+      if (mode === 'setup' || mode === 'boot') await checkStatus()
+      else if (session() && mode !== 'resolve' && mode !== 'resolved') await pullNow()
+    } catch {
+      // pullNow and checkStatus report their own failures.
+    }
+    const ms = mode === 'setup' ? POLL_SETUP_MS : view?.card ? POLL_CARD_MS : POLL_CALM_MS
+    schedule(ms)
+  }
+
+  async function pullNow(): Promise<void> {
+    try {
+      const fresh = await backend.now()
+      view = fresh
+      lastOkAt = deps.now()
+      lastProblem = fresh.problem
+      if (!fresh.session && (mode === 'session' || mode === 'update')) {
+        // The session ended elsewhere (resolved on another device, or data deleted).
+        await loadChannels()
+        return
+      }
+      if (fresh.card?.id !== optionFor) {
+        optionFor = fresh.card?.id ?? null
+        option = 0
+      }
+      render(false)
+    } catch (error: unknown) {
+      lastProblem = error instanceof Error ? error.message : 'The Sev server did not answer'
+      render(false)
+    }
+  }
+
+  /** Decides the first page: access code, Slack, an open session, or the channel list. */
+  async function checkStatus(): Promise<void> {
+    try {
+      const access = await backend.access()
+      if (!access.ready) return setup('Sev · server locked', access.problem ?? 'The server has no access code', 'Set ACCESS_CODE on the server (SETUP.md)')
+      if (!access.admitted) return setup('Sev · access code needed', 'Enter the access code on the phone page', 'Then tap to check again')
+      status = await backend.status()
+      const s = status.slack
+      if (s.state === 'off') return setup('Sev · Slack is not set up', s.problem ?? 'The server has no Slack app keys', 'See SETUP.md, step Slack app')
+      if (s.state === 'not-connected' || s.state === 'error') {
+        const code = await backend.code().catch(() => null)
+        return setup(s.state === 'error' ? 'Sev · connect Slack again' : 'Sev · not connected', code ? `Open the phone page, code ${code.code}` : 'Open the phone page', s.problem ?? 'to connect Slack and Google')
+      }
+      if (status.session) {
+        view = null
+        go('session')
+        await pullNow()
+        return
+      }
+      if (mode === 'setup' || mode === 'boot') await loadChannels()
+    } catch (error: unknown) {
+      setup('Sev · server not reachable', error instanceof Error ? error.message : 'Cannot reach the Sev server', demo ? ' ' : 'Start it: npm run server (or check VITE_API_URL)')
+    }
+  }
+
+  function setup(title: string, one: string, two: string): void {
+    setupText = [title, one, two]
+    go('setup')
+    render()
+  }
+
+  async function loadChannels(): Promise<void> {
+    try {
+      channels = await backend.channels()
+      channelsProblem = null
+    } catch (error: unknown) {
+      channels = []
+      channelsProblem = error instanceof Error ? error.message : 'Slack did not answer'
+    }
+    go(channels.length > 0 ? 'pick' : 'nochannels')
+    render()
+  }
+
+  // ---------- actions ----------
+
+  async function follow(channel: ChannelRow, notice: boolean): Promise<void> {
+    busy = true
+    render()
+    try {
+      await backend.start(channel.id, notice)
+      view = null
+      optionFor = null
+      lastInputAt = deps.now()
+      go('session')
+      await pullNow()
+      schedule(POLL_CARD_MS)
+    } catch (error: unknown) {
+      show(`Not following #${channel.name}`, error instanceof Error ? error.message : 'Try again', 'pick')
+    } finally {
+      busy = false
+      render()
+    }
+  }
+
+  function confirmFrom(p: Omit<Pending, 'key'>): void {
+    pending = { ...p, key: newKey() }
+    choice = 0
+    go('confirm')
+    render()
+  }
+
+  function destination(card: CardView | null): string {
+    const s = session()
+    if (!s) return '-> Slack'
+    return card ? `-> #${s.channelName} · thread ${card.name ?? 'reply'} · as ${s.userName}` : `-> #${s.channelName} · as ${s.userName}`
+  }
+
+  async function sendPending(): Promise<void> {
+    const p = pending
+    if (!p || busy) return
+    busy = true
+    render()
+    try {
+      const result = await backend.post({ cardId: p.cardId, kind: p.kind, text: p.text, threadTs: p.threadTs, status: p.status, idempotencyKey: p.key })
+      pending = null
+      celebrate('Posted', `${clock(result.at, tz())} · as ${session()?.userName ?? 'you'}`)
+      void pullNow()
+    } catch (error: unknown) {
+      pending = { ...p, note: `Not posted: ${error instanceof Error ? error.message : 'try again'}` }
+      log.warn(`post failed: ${error instanceof Error ? error.message : 'unknown'}`)
+    } finally {
+      busy = false
+      render()
+    }
+  }
+
+  function celebrate(word: string, detail: string): void {
+    done = { word, detail, frame: 0 }
+    go('done')
+    render()
+    const step = (i: number) => {
+      deps.later(() => {
+        if (mode !== 'done') return
+        if (i < CELEBRATION.length) {
+          done = { ...done, frame: i }
+          render()
+          step(i + 1)
+        } else {
+          go('session')
+          lastInputAt = deps.now()
+          render()
+        }
+      }, i < CELEBRATION.length ? 220 : 900)
+    }
+    step(1)
+  }
+
+  async function startListening(m: 'update' | 'reply', card: CardView | null): Promise<void> {
+    capture = deps.capture(m)
+    listen = { mode: m, card, startedAt: deps.now(), dest: m === 'reply' ? destination(card) : `${destination(null)} · update` }
+    go('listen')
+    render()
+    const ok = await capture.start()
+    if (!ok) {
+      capture = null
+      show('The microphone did not open', 'Use the tap defaults, or try again', 'session')
+      return
+    }
+    const beat = () => {
+      cancelTick = deps.later(() => {
+        if (mode !== 'listen' || !listen) return
+        if (deps.now() - listen.startedAt >= LISTEN_S * 1000) void stopListening()
+        else {
+          render(false)
+          beat()
+        }
+      }, 1000)
+    }
+    beat()
+  }
+
+  async function stopListening(): Promise<void> {
+    cancelTick?.()
+    const l = listen
+    const c = capture
+    capture = null
+    if (!l || !c) return
+    const got = await c.finish()
+    let text: string | null = null
+    try {
+      if (got.kind === 'none') text = null
+      else if (got.kind === 'text') text = got.text
+      else {
+        heard = '...'
+        go('heard')
+        render()
+        const answer = await backend.transcribe(got.wav)
+        text = answer.nothingHeard ? null : answer.text
+      }
+    } catch (error: unknown) {
+      show('Speech failed', error instanceof Error ? error.message : 'Try again', 'session')
+      return
+    }
+    if (!text) {
+      show(NOTHING_HEARD, 'Nothing was posted', 'session', 'tap = back', 2500)
+      return
+    }
+    heard = text
+    go('heard')
+    render()
+    try {
+      const draft = await backend.draft(text, l.mode)
+      const note = draft.source === 'claude' ? (demo ? 'DEMO: a made-up Claude draft · check it' : 'Formatted by Claude · check before posting') : `${draft.problem ?? 'Claude unavailable'} · post as spoken?`
+      confirmFrom({ kind: l.mode, text: draft.text, threadTs: l.mode === 'reply' ? (l.card?.threadTs ?? null) : null, cardId: l.card?.id ?? 'update', status: l.mode === 'update' ? draft.status : null, dest: l.dest, note })
+    } catch (error: unknown) {
+      show('Could not make a draft', error instanceof Error ? error.message : 'Try again', 'session')
+    }
+  }
+
+  async function resolveNow(createBoth: boolean): Promise<void> {
+    busy = true
+    render()
+    try {
+      resolved = await backend.resolve({ createDoc: createBoth, createReview: createBoth, idempotencyKey: newKey() })
+      view = null
+      go('resolved')
+    } catch (error: unknown) {
+      show('Not resolved', error instanceof Error ? error.message : 'Try again', 'session')
+    } finally {
+      busy = false
+      render()
+    }
+  }
+
+  async function act(run: () => Promise<unknown>, word: string, sub: string): Promise<void> {
+    try {
+      await run()
+      show(word, sub, 'session', 'tap = back', 1500)
+      void pullNow()
+    } catch (error: unknown) {
+      show('That did not work', error instanceof Error ? error.message : 'Try again', 'session')
+    }
+  }
+
+  // ---------- options ----------
+
+  function cardOptions(card: CardView): ReplyOption[] {
+    const s = session()
+    return s ? replyOptions(card, s, deps.now(), tz()) : []
+  }
+
+  function updateChoices(): UpdateOption[] {
+    const s = session()
+    return s && view ? updateOptions(s, view.template, deps.now(), tz()) : []
+  }
+
+  function optionLabel(o: ReplyOption | UpdateOption): string {
+    return o.kind === 'post' || o.kind === 'text' ? lensDraft(o.kind === 'post' ? o.label : o.text) : o.label
+  }
+
+  function onCard(card: CardView, g: Gesture): void {
+    const options = cardOptions(card)
+    if (g.type === 'swipe') option = (option + (g.dir === 'down' ? 1 : options.length - 1)) % options.length
+    if (g.type !== 'tap') return
+    const o = options[option]
+    if (!o) return
+    if (o.kind === 'text') confirmFrom({ kind: 'reply', text: o.text, threadTs: card.threadTs, cardId: card.id, status: null, dest: destination(card), note: 'A tap default · no AI' })
+    else if (o.kind === 'speak') void startListening('reply', card)
+    else void act(() => backend.skip(card.id), 'Skipped', 'It stays in Slack')
+  }
+
+  function onUpdate(g: Gesture): void {
+    const options = updateChoices()
+    if (options.length === 0) return
+    if (g.type === 'swipe') option = (option + (g.dir === 'down' ? 1 : options.length - 1)) % options.length
+    if (g.type !== 'tap') return
+    const o = options[option]!
+    if (o.kind === 'post') confirmFrom({ kind: 'update', text: o.text, threadTs: null, cardId: 'update', status: o.status, dest: destination(null), note: o.status === session()?.status ? 'A tap default · no AI' : `Moves the status to ${o.label.split(':')[0]}` })
+    else if (o.kind === 'speak') void startListening('update', null)
+    else if (o.kind === 'resolve') openResolve()
+    else void act(() => backend.skip('update'), 'Later', 'The update card comes back in 5 min')
+  }
+
+  function openResolve(): void {
+    choice = 0
+    go('resolve')
+    render()
+  }
+
+  function onMenu(itemId: number): void {
+    const s = session()
+    const card = view?.card ?? null
+    if (!s) return
+    if (itemId === MENU.update) {
+      option = 0
+      go('update')
+    } else if (itemId === MENU.speak) void startListening('update', null)
+    else if (itemId === MENU.cadence) void act(() => backend.setCadence(nextCadence(s.cadenceMin)), `Cadence ${nextCadence(s.cadenceMin)} min`, 'Updates are due on the new rhythm')
+    else if (itemId === MENU.skip && card) void act(() => backend.skip(card.id), 'Skipped', 'It stays in Slack')
+    else if (itemId === MENU.react && card?.ts) void act(() => backend.react(card.ts!), 'Reacted :eyes:', `On ${card.name ?? 'the'} message in Slack`)
+    else if (itemId === MENU.resolve) openResolve()
+    else if (itemId === MENU.switch) void loadChannels()
+    else if (itemId === MENU.end) void backend.end().then(loadChannels, (e: unknown) => show('Not ended', e instanceof Error ? e.message : 'Try again', 'session'))
+    else if (itemId === MENU.skip || itemId === MENU.react) show('No card open', 'Nothing to skip or react to', 'session', 'tap = back', 1500)
+  }
+
+  // ---------- the app ----------
+
+  function header(now: number): Header | null {
+    const s = session()
+    return s ? { session: s, due: view?.nextUpdateAt ?? null, now } : null
+  }
+
+  function freshness(now: number): string {
+    if (lastProblem) return lastProblem
+    if (lastOkAt > 0 && now - lastOkAt > STALE_MS) return `Server: no answer ${Math.round((now - lastOkAt) / 1000)} s · retrying`
+    return ''
+  }
+
+  function sessionPage(now: number): ScreenSpec {
+    const h = header(now)
+    if (!h) return messagePage('No open incident', 'Pick a channel to follow', 'tap = pick', demo)
+    const card = view?.card ?? null
+    const fresh = freshness(now)
+    if (mode === 'update' || card?.kind === 'update') {
+      const options = updateChoices()
+      const due = card?.kind === 'update'
+      const last = h.session.lastUpdateAt
+      const title = due ? last ? `Update due · last one ${ago(last, now)}` : 'Update due · none posted yet' : `Post an update · due ${h.due ? `at ${clock(h.due, tz())}` : 'later'}`
+      const o = options[option] ?? options[0]
+      return updatePage(h, { title, option: o ? optionLabel(o) : ' ', index: Math.min(option, options.length - 1), count: options.length, fresh }, demo)
+    }
+    if (card) {
+      const options = cardOptions(card)
+      const o = options[option] ?? options[0]
+      const who = `${card.name ?? 'Someone'}${card.role ? ` (${card.role})` : ''}`
+      return cardPage(h, { id: card.id, who, why: why[card.kind] ?? '', message: card.text ?? '', option: o ? optionLabel(o) : ' ', index: option, count: options.length, more: view?.more ?? 0, fresh }, demo)
+    }
+    if (now - lastInputAt > IDLE_MS && !fresh) return quietPage(h, demo)
+    const lastEvent = view?.lastEventAt ? `Slack: last message ${ago(view.lastEventAt, now)}` : 'Slack: following, no messages yet'
+    return calmPage(h, tz(), fresh || lastEvent, demo)
+  }
+
+  function screen(now: number): ScreenSpec {
+    switch (mode) {
+      case 'boot':
+        return setupPage('Sev', 'Starting...', ' ', demo)
+      case 'setup':
+        return setupPage(...setupText, demo)
+      case 'pick':
+        return pickPage(channels, now, demo)
+      case 'nochannels':
+        return noChannelsPage(status?.settings.prefix ?? 'inc-', channelsProblem, demo)
+      case 'notice': {
+        const c = noticeFor
+        return noticePage(c?.name ?? '', status?.slack.user ?? 'you', followNotice(status?.slack.user ?? 'You'), choice, busy, demo)
+      }
+      case 'session':
+      case 'update':
+        return sessionPage(now)
+      case 'confirm':
+        return pending ? confirmPage({ kind: pending.kind, dest: pending.dest, text: lensDraft(pending.text), note: pending.note, choice, busy }, demo) : sessionPage(now)
+      case 'listen': {
+        const left = listen ? Math.max(0, LISTEN_S - Math.floor((now - listen.startedAt) / 1000)) : LISTEN_S
+        return listenPage(listen?.dest ?? '-> Slack', left, demo)
+      }
+      case 'heard':
+        return heardPage(heard, demo)
+      case 'resolve': {
+        const s = session()
+        const google = status?.google.state === 'ready'
+        return resolvePage({ channel: s?.channelName ?? '', duration: s ? elapsed(s.startedAt, now) : '', userName: s?.userName ?? 'you', google, choice, busy }, demo)
+      }
+      case 'resolved':
+        return resolved ? resolvedPage(resolved, tz(), demo) : messagePage('Resolved', ' ', 'tap = next', demo)
+      case 'done':
+        return donePage(done.word, done.detail, CELEBRATION[Math.min(done.frame, CELEBRATION.length - 1)]!)
+      case 'message':
+        return messagePage(message.text, message.sub, message.hint, demo)
+    }
+  }
+
+  function onGesture(g: Gesture, at: number): void {
+    lastInputAt = at
+    if (g.type === 'menu') {
+      if (['session', 'update', 'message', 'done'].includes(mode)) onMenu(g.itemId)
+      return
+    }
+    switch (mode) {
+      case 'boot':
+      case 'setup':
+        if (g.type === 'tap') void checkStatus()
+        return
+      case 'pick': {
+        if (g.type !== 'select' && g.type !== 'tap') return
+        const c = channels[g.type === 'select' ? g.index : 0]
+        if (!c) return
+        if (status?.settings.notice ?? true) {
+          noticeFor = c
+          choice = 0
+          go('notice')
+        } else void follow(c, false)
+        return
+      }
+      case 'nochannels':
+        if (g.type === 'tap') void loadChannels()
+        return
+      case 'notice':
+        if (busy) return
+        if (g.type === 'swipe') choice = (choice + (g.dir === 'down' ? 1 : 2)) % 3
+        else if (g.type === 'tap' && noticeFor) {
+          if (choice === 2) go('pick')
+          else void follow(noticeFor, choice === 0)
+        }
+        return
+      case 'session':
+      case 'update': {
+        const card = view?.card ?? null
+        if (mode === 'update' || card?.kind === 'update') return onUpdate(g)
+        if (card) return onCard(card, g)
+        if (g.type === 'tap') {
+          option = 0
+          go('update')
+        }
+        return
+      }
+      case 'confirm':
+        if (busy || !pending) return
+        if (g.type === 'swipe') choice = choice === 0 ? 1 : 0
+        else if (g.type === 'tap') {
+          if (choice === 0) void sendPending()
+          else {
+            pending = null
+            go('session')
+          }
+        }
+        return
+      case 'listen':
+        if (g.type === 'tap') void stopListening()
+        return
+      case 'resolve': {
+        if (busy) return
+        const google = status?.google.state === 'ready'
+        const count = google ? RESOLVE_CHOICES.length : 2
+        if (g.type === 'swipe') choice = (choice + (g.dir === 'down' ? 1 : count - 1)) % count
+        else if (g.type === 'tap') {
+          const picked = google ? RESOLVE_CHOICES[choice] : (['Only resolve', 'Cancel'] as const)[choice]
+          if (picked === 'Cancel') go('session')
+          else void resolveNow(picked === 'Create both')
+        }
+        return
+      }
+      case 'resolved':
+        if (g.type === 'tap') {
+          resolved = null
+          void loadChannels()
+        }
+        return
+      case 'message':
+        if (g.type === 'tap') go(message.back === 'message' ? 'session' : message.back)
+        return
+      case 'heard':
+      case 'done':
+        return
+    }
+  }
+
+  return {
+    screen,
+    onGesture,
+    async boot() {
+      await checkStatus()
+      schedule(mode === 'setup' ? POLL_SETUP_MS : POLL_CARD_MS)
+    },
+    refresh: () => (session() ? pullNow() : checkStatus()),
+  }
+}

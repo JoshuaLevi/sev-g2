@@ -1,0 +1,23 @@
+// Every variable the server reads; check-setup.ts, .env.example and SETUP.md follow this list.
+export const ENV_GROUPS = {
+  slack: ['SLACK_CLIENT_ID', 'SLACK_CLIENT_SECRET', 'SLACK_SIGNING_SECRET'],
+  'server (tokens at rest)': ['SEV_TOKEN_KEY'],
+  'openrouter (speech and Claude)': ['OPENROUTER_API_KEY'],
+  google: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'],
+} as const
+
+export const REQUIRED_ENV: Readonly<Record<string, readonly string[]>> = ENV_GROUPS
+
+/** Read when set; the app works without them. What happens without each one, for check:setup. */
+export const OPTIONAL_ENV: Readonly<Record<string, string>> = {
+  PUBLIC_URL: 'the local server http://localhost:8796; on Vercel required: https://headsup-sev.vercel.app (Slack needs https)',
+  ACCESS_CODE: 'every device may use this server; required on Vercel, at least 12 characters',
+  SEV_CLAUDE_MODEL: 'Claude Opus 5.5 (anthropic/claude-opus-5.5)',
+  SLACK_USER_TOKEN: 'only for npm run smoke:slack: the User OAuth Token from the Slack app page',
+  SLACK_TEST_CHANNEL: 'only for npm run smoke:slack: the channel (id or name) it posts one test message to',
+  SUPABASE_URL: 'local file store in .data/ (needed on Vercel)',
+  SUPABASE_SERVICE_ROLE_KEY: 'goes with SUPABASE_URL; server only',
+  SUPABASE_KV_TABLE: 'Supabase table for Sev: kv_sev (sql/kv_sev.sql)',
+  ALLOWED_ORIGINS: 'extra browser origins for CORS, comma separated',
+  PORT: 'local server port 8796',
+}

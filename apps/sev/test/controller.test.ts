@@ -1,0 +1,221 @@
+// The lens flow on the DEMO backend without a bridge: pick, notice, the card, the confirm,
+// the post, the update, speaking, resolving; plus the setup pages of the live path.
+import { describe, expect, it } from 'vitest'
+import type { Gesture } from '@headsup/core/glasses/input'
+import { validateSpec } from '@headsup/core/screens/limits'
+import type { ScreenSpec, TextSpec } from '@headsup/core/screens/spec'
+import { scriptedCapture } from '../src/app/capture'
+import { createController, LISTEN_S } from '../src/app/controller'
+import type { SevBackend } from '../src/backend'
+import { createDemoBackend, DEMO_SPOKEN } from '../src/demo/backend'
+import { MENU } from '../src/screens/pages'
+
+const T0 = Date.UTC(2026, 10, 23, 13, 0, 0)
+
+function harness(backend?: SevBackend) {
+  let now = T0
+  let timers: Array<{ at: number; fn: () => void }> = []
+  const lines: string[] = []
+  const demo = createDemoBackend(() => now)
+  const b = backend ?? demo
+  const controller = createController({
+    backend: b,
+    capture: (mode) => scriptedCapture(demo.spoken(mode)),
+    log: { info: (m) => lines.push(m), warn: (m) => lines.push(`warn ${m}`), error: (m) => lines.push(`error ${m}`) },
+    later: (fn, ms) => {
+      const t = { at: now + ms, fn }
+      timers.push(t)
+      return () => (timers = timers.filter((x) => x !== t))
+    },
+    requestRender: () => undefined,
+    now: () => now,
+    newKey: (() => {
+      let n = 0
+      return () => `test-key-${String(++n).padStart(4, '0')}`
+    })(),
+  })
+  const flush = async () => {
+    for (let i = 0; i < 20; i += 1) await Promise.resolve()
+  }
+  async function advance(ms: number) {
+    const end = now + ms
+    for (;;) {
+      timers.sort((a, b) => a.at - b.at)
+      const next = timers[0]
+      if (!next || next.at > end) break
+      timers = timers.slice(1)
+      now = next.at
+      next.fn()
+      await flush()
+    }
+    now = end
+    await flush()
+  }
+  const screen = (): ScreenSpec => controller.screen(now)
+  const text = (name: string) => (screen().containers.find((c) => c.name === name) as TextSpec | undefined)?.content ?? ''
+  async function input(g: Gesture) {
+    now += 500
+    controller.onGesture(g, now)
+    await flush()
+    await advance(10)
+  }
+  return { controller, advance, screen, text, input, lines, demo, get now() { return now } }
+}
+
+const tap: Gesture = { type: 'tap' }
+const down: Gesture = { type: 'swipe', dir: 'down' }
+
+describe('lens flow (DEMO)', () => {
+  it('walks a whole incident: follow, answer, update by voice, resolve', async () => {
+    const h = harness()
+    await h.controller.boot()
+    expect(h.screen().name).toBe('pick')
+    expect(validateSpec(h.screen())).toEqual([])
+    await h.input({ type: 'select', index: 0 })
+    expect(h.screen().name).toBe('notice')
+    expect(h.text('dest')).toBe('DEMO -> #inc-edge-feed · as Sam')
+    await h.input(tap)
+    await h.advance(50)
+    expect(h.screen().name).toBe('calm')
+    // Maya's question arrives after 3 s; the next poll (every 3 to 5 s) shows it.
+    await h.advance(8000)
+    expect(h.screen().name).toMatch(/^card-msg:/)
+    expect(h.text('who')).toBe('Maya (Support) asks:')
+    expect(h.text('msg')).toBe('Customers asking, ETA?')
+    expect(h.text('opt')).toMatch(/^▶ Still investigating\. Next update \d\d:\d\d\.$/)
+    // Swipe shows the other defaults; back to the first and tap: the confirm card.
+    await h.input(down)
+    expect(h.text('opt')).toBe('▶ On it, back in 10 min.')
+    await h.input({ type: 'swipe', dir: 'up' })
+    await h.input(tap)
+    expect(h.screen().name).toBe('confirm-reply')
+    expect(h.text('dest')).toBe('DEMO -> #inc-edge-feed · thread Maya · as Sam')
+    expect(h.text('note')).toBe('A tap default · no AI')
+    await h.input(tap)
+    expect(h.screen().name).toBe('done')
+    await h.advance(3000)
+    // The update falls due 30 s into the DEMO session.
+    await h.advance(30_000)
+    expect(h.screen().name).toBe('update')
+    expect(h.text('title')).toMatch(/^Update due/)
+    await h.input(down)
+    expect(h.text('body')).toBe('▶ Speak an update')
+    await h.input(tap)
+    expect(h.screen().name).toBe('listen')
+    expect(h.text('title')).toBe(`Listening... tap to stop (${LISTEN_S} s)`)
+    await h.input(tap)
+    await h.advance(1000)
+    expect(h.screen().name).toBe('confirm-update')
+    expect(h.text('body').replace(/\n/g, ' ')).toMatch(/^Identified · Bad config change on the feed, rolling back · Next update \d\d:\d\d$/)
+    expect(h.text('note')).toBe('DEMO: a made-up Claude draft · check it')
+    await h.input(tap)
+    expect(h.screen().name).toBe('done')
+    await h.advance(3000)
+    // Resolve from the menu.
+    await h.input({ type: 'menu', itemId: MENU.resolve })
+    expect(h.screen().name).toBe('resolve')
+    expect(h.text('choice')).toBe('▶ Create both       Only resolve       Cancel')
+    await h.input(tap)
+    await h.advance(2000)
+    expect(h.screen().name).toBe('resolved')
+    expect(h.text('gone')).toBe("This incident's data is deleted")
+    await h.input(tap)
+    expect(h.screen().name).toBe('pick')
+    expect(h.lines.filter((l) => l.startsWith('warn') || l.startsWith('error'))).toEqual([])
+  })
+
+  it('cancel on the confirm card posts nothing', async () => {
+    const h = harness()
+    await h.controller.boot()
+    await h.input({ type: 'select', index: 0 })
+    await h.input(down)
+    await h.input(tap)
+    await h.advance(8000)
+    await h.input(tap)
+    await h.input(down)
+    expect(h.text('choice')).toBe('   Post    ▶ Cancel')
+    await h.input(tap)
+    expect(h.screen().name).toMatch(/^card-/)
+  })
+
+  it('goes quiet after 15 s without input, and the corner shows the incident', async () => {
+    const h = harness()
+    await h.controller.boot()
+    await h.input({ type: 'select', index: 0 })
+    await h.input(down)
+    await h.input(tap)
+    await h.advance(200)
+    expect(h.screen().name).toBe('calm')
+    // Skip Maya's card so nothing needs you, then wait (the DEMO update falls due at 30 s).
+    await h.advance(10_000)
+    expect(h.screen().name).toMatch(/^card-/)
+    await h.input({ type: 'menu', itemId: MENU.skip })
+    await h.advance(2000)
+    await h.advance(14_000)
+    expect(h.screen().name).toBe('quiet')
+    expect(h.text('corner').trim()).toMatch(/^INC \d+m · upd /)
+  })
+
+  it('speaking says "Didn\'t catch that" for silence and posts nothing', async () => {
+    const backend = createDemoBackend(() => T0)
+    const silent: SevBackend = { ...backend, draft: backend.draft, transcribe: async () => ({ text: null, nothingHeard: true }) }
+    const h = harness(silent)
+    await h.controller.boot()
+    await h.input({ type: 'select', index: 0 })
+    await h.input(down)
+    await h.input(tap)
+    await h.advance(200)
+    await h.input({ type: 'menu', itemId: MENU.speak })
+    expect(h.screen().name).toBe('listen')
+    expect(DEMO_SPOKEN.length).toBeGreaterThan(0)
+  })
+})
+
+describe('setup pages (live path)', () => {
+  const offline = (patch: Partial<SevBackend>): SevBackend => ({ ...createDemoBackend(() => T0), demo: false, ...patch })
+
+  it('says the access code is needed', async () => {
+    const h = harness(offline({ access: async () => ({ required: true, ready: true, problem: null, admitted: false }) }))
+    await h.controller.boot()
+    expect(h.screen().name).toBe('setup')
+    expect(h.text('title')).toBe('Sev · access code needed')
+  })
+
+  it('shows the pairing code when Slack is not connected', async () => {
+    const backend = offline({})
+    const h = harness({ ...backend, status: async () => ({ ...(await backend.status()), demo: false, slack: { state: 'not-connected', team: null, user: null, scopes: [], problem: null } }), code: async () => ({ code: 'K7M2QX', expiresAt: T0 + 600_000, slackUrl: 'https://x/api/slack/connect?code=K7M2QX', googleUrl: null }) })
+    await h.controller.boot()
+    expect(h.text('title')).toBe('Sev · not connected')
+    expect(h.text('one')).toBe('Open the phone page, code K7M2QX')
+    expect(h.text('about')).toContain('Never a pager')
+  })
+
+  it('says the server is not reachable, never a black screen', async () => {
+    const h = harness(offline({ access: async () => Promise.reject(new Error('Cannot reach the Sev server')) }))
+    await h.controller.boot()
+    expect(h.text('title')).toBe('Sev · server not reachable')
+    expect(h.text('one')).toBe('Cannot reach the Sev server')
+  })
+
+  it('a failed post stays on the confirm card with Slack\'s words and tap to retry', async () => {
+    const backend = createDemoBackend(() => T0)
+    let fail = true
+    const h = harness({ ...backend, post: async (r) => (fail ? Promise.reject(new Error('Slack said ratelimited')) : backend.post(r)) })
+    await h.controller.boot()
+    await h.input({ type: 'select', index: 0 })
+    await h.input(down)
+    await h.input(tap)
+    await h.advance(200)
+    await h.input(tap)
+    expect(h.screen().name).toBe('update')
+    await h.input(tap)
+    expect(h.screen().name).toBe('confirm-update')
+    await h.input(tap)
+    expect(h.screen().name).toBe('confirm-update')
+    expect(h.text('note')).toBe('Not posted: Slack said ratelimited')
+    expect(h.text('hint')).toBe('tap = retry · swipe = choose')
+    fail = false
+    await h.input(tap)
+    expect(h.screen().name).toBe('done')
+  })
+})

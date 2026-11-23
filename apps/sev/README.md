@@ -1,0 +1,160 @@
+# Sev
+
+**Incident updates in one tap or one sentence.**
+
+Sev is an incident session on the Even Realities G2. You open it yourself when an incident is already running ("open Sev"), pick the incident channel in Slack, and from then on the lens shows only the one thing that needs you: the status update that is due, a mention, a reply under your message, or a question from a stakeholder. One tap posts a default built from the incident state. Or you say one sentence, out loud, and Claude puts it in your team's update template. Every post shows where it goes before it goes, and goes out as you. When you resolve, a postmortem draft lands in Google Drive and a review slot on your calendar.
+
+Folder `apps/sev`, package id `ai.forgewise.sev`, made by Forgewise. Heads Up hackathon (Even Realities x TVM Ventures x Daos Hub).
+
+## Tracks
+
+- **Track 1, Messaging & News: Slack** (main track). Sev reads the incident channel you follow through the Slack Events API and posts your updates and replies with your own user token.
+- **Track 4, AI Assistants & Work: Claude, Google Drive, Google Calendar.** Claude (via OpenRouter) formats a spoken update and writes the postmortem summary; the draft goes to Drive; the review slot goes to Calendar.
+
+## The moment
+
+A SEV2 is running. You are the on-call engineer or the incident commander. Your hands are in a terminal, your eyes on logs or a dashboard, and you are on a bridge call, often sharing your screen, so opening Slack is a context switch or a privacy leak on the shared screen. Meanwhile Support asks in `#inc-edge-feed` "ETA for customers?" and the update rhythm slips.
+
+You say "open Sev" to the glasses, tap the channel, lock the phone. From then on each interruption is a two-second glance and one tap, or one sentence you were going to say on the call anyway: say it once, on the call, and it is in Slack too. When you step away from the laptop, the session comes with you.
+
+Sev is a session, not a pager: Even Hub apps run only in the foreground and get no alerts while closed. You open Sev after your pager (PagerDuty, the phone, a colleague) has told you.
+
+## What is on the lens
+
+| Page | What it shows | Input |
+| --- | --- | --- |
+| Not connected | `Sev · not connected`, `Open the phone page, code K7M2QX` | tap checks again |
+| Pick | `Follow which incident?` and your `inc-` channels, newest first | ring or swipe moves, tap follows |
+| Notice | `-> #inc-edge-feed · as Joshua` and the one-line notice for the channel | `Post notice / No notice / Cancel` |
+| Calm | `#inc-edge-feed · Investigating · 23m`, `Next update 14:45 (in 4m)`, `Nothing needs you` | tap: post an update; menu: more |
+| Quiet | after 15 s without input: one corner value `INC 23m · upd 4m` | any input shows everything |
+| Card | `Maya (Support) asks:`, `Customers asking, ETA?`, her initials tile, `▶ Still investigating. Next update 14:45.` | swipe: `On it, back in 10 min`, `Speak a reply`, `Skip`; tap chooses |
+| Update due | `Update due · last one 15m ago`, `▶ No change, still investigating. Next 15:00` | swipe: Speak, Identified, Mitigated, Monitoring, Resolved, Later (5 min) |
+| Confirm | `-> #inc-edge-feed · thread Maya · as Joshua`, the exact words, `▶ Post   Cancel` | before every post, no exceptions |
+| Speak | `Listening... tap to stop (15 s)`, then `Heard: ...`, then the Claude draft on the confirm card | tap or 15 s stops; silence says `Didn't catch that` |
+| Resolve | `Resolve #inc-edge-feed? 48m`, `Postmortem draft -> your Google Drive`, `Review -> your Calendar` | `Create both / Only resolve / Cancel` |
+| Resolved | `Doc + review posted in the channel`, `Review <day> 10:30 on your calendar`, `This incident's data is deleted` | tap: the next incident |
+
+After a post the lens shows a short ring and `Posted 14:31 · as Joshua`. If Slack refuses, the confirm card stays with Slack's words (`Not posted: Slack said ratelimited`) and a tap retries; the same idempotency key means a second tap never posts twice. A stale connection says so (`Server: no answer 20 s · retrying`, `Slack sign-in was revoked, connect Slack again`). The menu (tap, then hold) has: Post update / status, Speak update, Cadence 15 / 30 / 60, Skip this card, React :eyes:, Resolve incident, Switch channel, End without doc.
+
+## Which card comes first
+
+Fixed rules, no AI (`shared/rules.ts`):
+
+1. the update is overdue: now is past your last top-level message in the channel (through Sev or typed in Slack) plus the cadence;
+2. a message that @mentions you;
+3. a reply in a thread under one of your messages;
+4. a question (it has a "?") from someone on your stakeholder list, or from anyone while that list is empty.
+
+A card goes away when you answer in its thread (Sev sees your own message), when you mention the asker in a top-level message after it, or when you tap Skip. Oldest first within each rank; `+2 waiting` says how many more.
+
+## Try it in 2 minutes
+
+**Without accounts (simulator, DEMO):**
+
+```bash
+npm install                      # in the repo root
+cd apps/sev
+npm run dev                      # http://localhost:5196
+npx evenhub-simulator "http://localhost:5196/?demo=1" --automation-port 9396 --no-aid
+```
+
+A made-up incident runs: Maya asks for an ETA after 3 s, the update falls due after 30 s, Speak plays a scripted sentence. Every page says DEMO. `npm run verify:sim` walks the whole thing and saves screenshots in `demo/verify/`.
+
+**With your own Slack workspace and a G2** (needs the Sev beta from the Even Hub invite and the access code from our submission notes):
+
+1. In your Slack workspace, create a channel `#inc-try` and join it.
+2. Open Sev on the glasses. On the phone page (the Even app, under the glasses view) type the access code, tap **Connect Slack**, open the link in Safari and allow Sev in your workspace. Sev asks only for user scopes; it posts only what you confirm.
+3. On the glasses, tap `#inc-try`, then `No notice`.
+4. From a second account (or a colleague) write in `#inc-try`: `@you ETA?`. Within about 5 s the card shows on the lens. Tap, tap `Post`: the reply is in the thread, as you.
+5. Optional: Connect Google on the phone page, then menu > Resolve incident > Create both.
+
+## How it works
+
+```
+ Slack workspace                                Even G2  <-BLE->  Even app (iPhone)
+   #inc-edge-feed                                                  WebView: Sev lens + phone page
+      |  Events API (user events,                                      |  every 3-5 s: GET /api/me/now
+      |  message.channels / .groups)                                   |  device secret + access code
+      v                                                                v
+ +----------------------------------- Sev server (Hono, one Vercel function, cdg1) ----------------+
+ |  POST /api/slack/events                                                                         |
+ |    signature (v0 HMAC-SHA256, raw body, 5 min) -> followed channel? -> one store write -> 200    |
+ |  /api/me/*  now (rules pick the card) . post (chat.postMessage as you, idempotent) . draft       |
+ |             transcribe . react . status . cadence . resolve . delete my data                    |
+ |  /api/slack/connect + callback (OAuth v2, user scopes)  /api/google/connect + callback          |
+ +---------+-------------------+---------------------------+----------------------+---------------+
+           |                   |                           |                      |
+     Slack Web API       OpenRouter                   Google Drive          Supabase kv_sev
+     (user token,        speech to text;              (drive.file: the      (tokens sealed with
+      sealed at rest)    Claude formats one            postmortem draft)    AES-256-GCM; messages
+                         spoken update and the        Google Calendar       of the followed channel,
+                         postmortem summary           (freebusy + one       24 h; the session log)
+                                                       event, no invites)
+```
+
+- `shared/`: the pure rules used by server, lens and DEMO: `rules.ts` (the card), `defaults.ts` (what a tap posts), `template.ts` (the team template), `incident.ts` (status, cadence, timer), `slots.ts` (the review slot).
+- `server/slack/`: `verify.ts` (signatures), `events.ts` (the request URL), `oauth.ts`, `api.ts` (Web API with Slack's errors in words, Retry-After).
+- `server/claude/`: `format.ts` (prompt, JSON schema, checks), `claude.ts` (Claude via OpenRouter), `postmortem.ts`; `scripts/claude-eval-set.ts` holds 17 spoken updates with a grader.
+- `server/incidents.ts`: follow, the card, post, speak, resolve, delete. `server/records.ts`: one store key per item, with expiry.
+- `src/`: the lens controller (`src/app/controller.ts`), the pages (`src/screens/pages.ts`), the phone page (`src/phone/page.ts`), DEMO (`src/demo/backend.ts`).
+- Setup, keys and deploy: [SETUP.md](SETUP.md). Slack app: [slack-manifest.yml](slack-manifest.yml).
+
+Why this shape: the Events API answers inside Slack's 3 seconds because the webhook does one store write and nothing else (names are looked up when the glasses ask). A retry writes the same key (team, channel, ts), so it is idempotent. One backfill of 15 messages per session keeps Sev within Slack's Tier 1 limit for distributed apps. No Socket Mode: the server is one serverless function.
+
+## Safety and privacy
+
+**Sev never touches your systems.** No rollback, deploy, scaling, runbook or paging action exists in the code. Sev communicates; you fix things at the keyboard.
+
+**Writes**
+- Nothing is ever posted automatically. Every post shows the channel, the thread and "as <your name>" first, then waits for a tap on `Post`.
+- An idempotency key per confirm card: a double tap or a retry never posts twice.
+- The :eyes: reaction is the only other write, and only from the menu.
+- A one-line notice (on by default, a phone page switch) tells your colleagues that messages that mention you or ask a question show on your glasses, and that every reply is confirmed.
+
+**What goes to Claude, and why**
+- By default only your own words: the sentence you spoke (to format it) and your own posted updates and status changes (for the postmortem summary). The current status goes along so Claude keeps it unless your words change it.
+- Channel messages from other people never go to Claude, unless a workspace admin switches on "allow incident-channel text in the postmortem draft" on the phone page (off by default, explained there).
+- Claude is told never to add a fact, number, name, cause, time or promise you did not say, and never to guess a root cause. Sev checks the answer: a number in the draft that you did not say makes the lens show your words as spoken instead, with `Claude added a number you did not say · post as spoken?`.
+- Requests go through OpenRouter with `provider.data_collection: deny` (only providers that neither keep nor train on prompts). Anthropic's commercial terms say it does not train on customer content.
+
+**Slack's API terms** (slack.com/terms-of-service/api): no Slack data is used to train any model; no bulk export (Sev reads one channel you chose, 15 messages back at most); data is kept to the minimum (below); an app used outside your own organisation needs the installing organisation's explicit authorization, which is the workspace install, plus the admin switch above for channel text. The terms do not forbid sending a message to an LLM for inference; they forbid training. Sev sends your own words, not your colleagues', unless your admin chose otherwise.
+
+**What Sev keeps**
+- Your Slack user token and Google sign-in, encrypted on the server with AES-256-GCM; never on the glasses or the phone page.
+- For the channel you follow only: each message (sender, text up to 500 characters, time, thread) for 24 hours. Events from any other channel are dropped in memory and never stored.
+- Your own posts and status changes during the session (the postmortem's source).
+- Resolve deletes the session, its log and the channel's messages at once. `Delete my data` on the phone page removes tokens (and revokes them), settings and sessions.
+- Audio is never kept: the recording goes to the transcript call and is dropped. Silence never reaches a model (a level gate answers `Didn't catch that`).
+
+**Access**: every device route needs a device admitted with the deployment's access code; the webhook accepts only requests with a valid Slack signature under five minutes old.
+
+**Google**: `drive.file` sees only the files Sev made; `calendar.freebusy` sees when you are busy, not what; `calendar.events.owned` creates the one review event on your own calendar, with nobody invited.
+
+## Honest limits
+
+- **Foreground only, not a pager.** Sev cannot wake up for an incident; you open it after you were paged. Even's own notification mirror may show a Slack mention in the background, read-only.
+- **Keep the session open.** Start Sev with the phone unlocked, then lock it. Reports say a session started cold with the phone locked can freeze after about a minute; a session started in the foreground holds. Test a 60-minute session on your hardware before you rely on it; if it freezes, keep the phone screen on during an incident.
+- **Latency**: a Slack message reaches the lens in the time of Slack's event plus the next poll (every 3 s with a card open, 5 s otherwise). Spoken updates add a transcript and a Claude call; the lens waits at most 6 s for Claude and then offers your words as spoken.
+- **Slack**: user scopes `channels:history` and `groups:history` let the app receive messages from every channel you are in; Sev stores only the one you follow and drops the rest in memory. Slack needs an `https` URL for sign-in and events, so the Slack part runs on the deployed server, not on `localhost`.
+- **Google**: the OAuth client is Internal to our Workspace, so people outside it need Google's verification before they can connect Google. Slack works without Google.
+- **Not built**: the head-nod reaction (the :eyes: reaction is in the menu instead), invitations for the review, several incidents at once, and anything outside Slack, Drive and Calendar (PagerDuty, Opsgenie, incident.io, status pages).
+- **Hold to speak** is not available to apps (hold opens the menu), so speaking starts from a `Speak` option.
+
+## Feature requests
+
+1. **Even Hub: an "urgent open" intent.** A server, with the wearer's permission, brings a Hub app to the foreground. Today an incident app can never be opened by the page itself.
+2. **Even Hub: a documented keep-alive for long foreground sessions with the phone locked.** An incident lasts 30 to 90 minutes.
+3. **Even Hub: a push-to-talk gesture reserved for apps.** Hold belongs to the menu, so "hold and speak" cannot be built.
+4. **Slack: user tokens limited to chosen channels.** `channels:history` covers every public channel the user is in, even though Sev needs one.
+5. **Slack: a `user_mention` event** (like `app_mention`, for the authorizing user), so an app need not receive every channel message to find mentions of you.
+
+## Built with
+
+- Even Hub SDK 0.0.16 and the Even Hub simulator
+- TypeScript, Vite, Hono, Vitest
+- Slack Web API and Events API (OAuth v2, user token)
+- Claude (Opus 5.5) via OpenRouter; speech to text via OpenRouter
+- Google Drive API and Google Calendar API
+- Supabase (one key-value table) and Vercel (one function, Paris region)
+- The shared Heads Up kit in this repo: `packages/core` (lens shell, renderer, gestures, frames, mic) and `packages/server` (access code, pairing, store, OpenRouter client); Google sign-in, Drive and Calendar code adapted from Cue (`apps/work`)
