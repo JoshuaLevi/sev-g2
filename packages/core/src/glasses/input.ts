@@ -5,16 +5,19 @@
 // the envelope check, never by flattening `sysEvent?.eventType ?? CLICK`.
 import { OsEventTypeList, type EvenHubEvent } from '@evenrealities/even_hub_sdk'
 
+/** Where a press came from (Sys_ItemEvent.eventSource): the R1 ring, or the right or left temple. */
+export type TapSource = 'ring' | 'right' | 'left'
+
 export type Gesture =
-  | { readonly type: 'tap' }
-  | { readonly type: 'doubleTap' }
-  | { readonly type: 'swipe'; readonly dir: 'up' | 'down' }
+  | { readonly type: 'tap'; readonly source?: TapSource }
+  | { readonly type: 'doubleTap'; readonly source?: TapSource }
+  | { readonly type: 'swipe'; readonly dir: 'up' | 'down'; readonly source?: TapSource }
   | { readonly type: 'menu'; readonly itemId: number }
-  | { readonly type: 'select'; readonly index: number }
+  | { readonly type: 'select'; readonly index: number; readonly source?: TapSource }
   | { readonly type: 'exit' }
   /** A sustained press starts and ends (LONG_PRESS_EVENT, LONG_PRESS_RELEASE_EVENT); only for apps that ask for holds. */
-  | { readonly type: 'holdStart' }
-  | { readonly type: 'holdEnd' }
+  | { readonly type: 'holdStart'; readonly source?: TapSource }
+  | { readonly type: 'holdEnd'; readonly source?: TapSource }
   /** Not a gesture. `foreground`: the wearer left the app (exit) or came back (enter). */
   | { readonly type: 'activity'; readonly foreground?: 'enter' | 'exit' }
 
@@ -43,7 +46,29 @@ export interface MapOptions {
   readonly holds?: boolean
 }
 
+const SOURCES: Readonly<Record<string, TapSource>> = {
+  '1': 'right',
+  TOUCH_EVENT_FROM_GLASSES_R: 'right',
+  '2': 'ring',
+  TOUCH_EVENT_FROM_RING: 'ring',
+  '3': 'left',
+  TOUCH_EVENT_FROM_GLASSES_L: 'left',
+}
+
+/** The ring or a temple, from sysEvent.eventSource (a number, or the SDK's name); undefined when it does not say. */
+export function sourceOf(event: EvenHubEvent): TapSource | undefined {
+  const raw = (event.sysEvent as { eventSource?: unknown } | undefined)?.eventSource
+  return typeof raw === 'number' || typeof raw === 'string' ? SOURCES[String(raw)] : undefined
+}
+
 export function mapHubEvent(event: EvenHubEvent, options: MapOptions = {}): Gesture | null {
+  const gesture = mapType(event, options)
+  if (!gesture || gesture.type === 'menu' || gesture.type === 'exit' || gesture.type === 'activity') return gesture
+  const source = sourceOf(event)
+  return source ? { ...gesture, source } : gesture
+}
+
+function mapType(event: EvenHubEvent, options: MapOptions): Gesture | null {
   // Menu selections bypass isEventCapture and arrive on their own field.
   if (event.menuItemClickEvent) {
     const id = event.menuItemClickEvent.itemID ?? 0

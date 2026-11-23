@@ -22,6 +22,20 @@ describe('mapHubEvent', () => {
     expect(mapHubEvent(ev(raw))).toEqual(expected)
   })
 
+  it('says where a press came from (sysEvent.eventSource): the R1 ring or a temple, and nothing when it does not say', () => {
+    // The simulator sends a click as {"sysEvent":{"eventSource":1}}: the right temple.
+    expect(mapHubEvent(ev({ sysEvent: { eventSource: 1 } }))).toEqual({ type: 'tap', source: 'right' })
+    expect(mapHubEvent(ev({ sysEvent: { eventSource: 2 } }))).toEqual({ type: 'tap', source: 'ring' })
+    expect(mapHubEvent(ev({ sysEvent: { eventSource: 3 } }))).toEqual({ type: 'tap', source: 'left' })
+    expect(mapHubEvent(ev({ sysEvent: { eventType: OsEventTypeList.DOUBLE_CLICK_EVENT, eventSource: 2 } }))).toEqual({ type: 'doubleTap', source: 'ring' })
+    expect(mapHubEvent(ev({ sysEvent: { eventType: OsEventTypeList.SCROLL_TOP_EVENT, eventSource: 2 } }))).toEqual({ type: 'swipe', dir: 'up', source: 'ring' })
+    expect(mapHubEvent(ev({ sysEvent: { eventType: OsEventTypeList.LONG_PRESS_EVENT, eventSource: 2 } }), { holds: true })).toEqual({ type: 'holdStart', source: 'ring' })
+    // The SDK's string form, the dummy 0, an unknown value and no source at all: no field.
+    expect(mapHubEvent(ev({ sysEvent: { eventSource: 'TOUCH_EVENT_FROM_RING' } }))).toEqual({ type: 'tap', source: 'ring' })
+    for (const eventSource of [0, 9, 'x', undefined]) expect(mapHubEvent(ev({ sysEvent: { eventSource } }))).toEqual({ type: 'tap' })
+    expect(mapHubEvent(ev({ textEvent: {} }))).toEqual({ type: 'tap' })
+  })
+
   it('ignores empty envelopes and menu id 0', () => {
     expect(mapHubEvent(ev({}))).toBeNull()
     expect(mapHubEvent(ev({ menuItemClickEvent: { itemID: 0 } }))).toBeNull()
