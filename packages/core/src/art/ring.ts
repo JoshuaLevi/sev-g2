@@ -21,6 +21,12 @@ export interface RingSpec {
   /** Pixel-font text in the middle, normally the whole minutes left; '' for none. */
   readonly label: string
   readonly state: RingState
+  /** Outer radius of the band; default size / 2 - 1. */
+  readonly radius?: number
+  /** Band thickness; default ringStroke(size) (12 px at 128). At least 3. */
+  readonly stroke?: number
+  /** Pixel-font cell of the label; default 4, then 3. A cell that does not fit steps down to 3. */
+  readonly cell?: number
 }
 
 const STATES: readonly RingState[] = ['counting', 'due', 'late']
@@ -41,9 +47,12 @@ function cellThatFits(radius: number, width: (cell: number) => number, height: (
   return cells.find((cell) => Math.hypot(width(cell) / 2, height(cell) / 2) <= radius) ?? 0
 }
 
-function drawLabel(r: Raster, text: string, radius: number, value: number): void {
+/** The label cells to try, biggest first. */
+const labelCells = (cell: number | undefined): number[] => (cell === undefined ? [4, 3] : Array.from({ length: Math.max(1, cell - 2) }, (_, i) => cell - i).filter((c) => c >= 3))
+
+function drawLabel(r: Raster, text: string, radius: number, value: number, cells: readonly number[]): void {
   if (!text) return
-  const cell = cellThatFits(radius, (c) => measureCells(text) * c, (c) => GLYPH_ROWS * c, [4, 3])
+  const cell = cellThatFits(radius, (c) => measureCells(text) * c, (c) => GLYPH_ROWS * c, cells)
   if (cell === 0) return
   const c = r.width / 2
   drawPixelText(r, text, Math.round(c - (measureCells(text) * cell) / 2), Math.round(c - (GLYPH_ROWS * cell) / 2), cell, value)
@@ -53,12 +62,13 @@ export function ringTimer(spec: RingSpec): Raster {
   const size = Math.max(MIN_SIZE, Math.min(MAX_SIZE, Math.round(spec.size)))
   const r = createRaster(size, size)
   const c = size / 2
-  const outer = size / 2 - 1
-  const inner = outer - ringStroke(size)
+  const outer = Math.min(size / 2, spec.radius ?? size / 2 - 1)
+  const inner = outer - Math.max(3, Math.min(outer - 1, spec.stroke ?? ringStroke(size)))
   const label = cleanLabel(spec.label)
+  const cells = labelCells(spec.cell)
   if (spec.state === 'due') {
     fillCircle(r, c, c, outer, MID)
-    drawLabel(r, label, outer, 0)
+    drawLabel(r, label, outer, 0, cells)
     return r
   }
   if (spec.state === 'late') {
@@ -72,27 +82,37 @@ export function ringTimer(spec: RingSpec): Raster {
   const middle = (inner + outer) / 2
   fillArc(r, c, c, middle - TRACK / 2, middle + TRACK / 2, 0, 1, DIM)
   if (fraction > 0) fillArc(r, c, c, inner, outer, 0, fraction, LIT)
-  drawLabel(r, label, inner, LIT)
+  drawLabel(r, label, inner, LIT, cells)
   return r
 }
 
-/** "ring-<size>-<state>-<permille>-<label>": the image key that redraws itself (see ringFromKey). */
+/**
+ * "ring-<size>[r<radius>][s<stroke>][c<cell>]-<state>-<permille>-<label>": the image key that
+ * redraws itself (see ringFromKey). Without overrides: "ring-128-counting-267-4".
+ */
 export function ringKey(spec: RingSpec): string {
   const permille = Math.round(Math.max(0, Math.min(1, spec.fraction)) * 1000)
-  return `ring-${Math.round(spec.size)}-${spec.state}-${permille}-${cleanLabel(spec.label)}`
+  const overrides = `${spec.radius === undefined ? '' : `r${Math.round(spec.radius)}`}${spec.stroke === undefined ? '' : `s${Math.round(spec.stroke)}`}${spec.cell === undefined ? '' : `c${Math.round(spec.cell)}`}`
+  return `ring-${Math.round(spec.size)}${overrides}-${spec.state}-${permille}-${cleanLabel(spec.label)}`
 }
 
 export const isRingKey = (key: string): boolean => ringFromKey(key) !== null
 
 /** The spec behind a ring key, or null when the key is not a valid ring. */
 export function ringFromKey(key: string): RingSpec | null {
-  const m = /^ring-(\d{1,3})-([a-z]+)-(\d{1,4})-([0-9:.+PR-]*)$/.exec(key)
+  const m = /^ring-(\d{1,3})(?:r(\d{1,3}))?(?:s(\d{1,3}))?(?:c(\d))?-([a-z]+)-(\d{1,4})-([0-9:.+PR-]*)$/.exec(key)
   if (!m) return null
   const size = Number(m[1])
-  const state = m[2] as RingState
-  const permille = Number(m[3])
+  const radius = m[2] === undefined ? undefined : Number(m[2])
+  const stroke = m[3] === undefined ? undefined : Number(m[3])
+  const cell = m[4] === undefined ? undefined : Number(m[4])
+  const state = m[5] as RingState
+  const permille = Number(m[6])
   if (size < MIN_SIZE || size > MAX_SIZE || !STATES.includes(state) || permille > 1000) return null
-  return { size, fraction: permille / 1000, label: m[4]!, state }
+  if (radius !== undefined && (radius < 10 || radius > size / 2)) return null
+  if (stroke !== undefined && (stroke < 3 || stroke >= (radius ?? size / 2))) return null
+  if (cell !== undefined && (cell < 3 || cell > 8)) return null
+  return { size, fraction: permille / 1000, label: m[7]!, state, ...(radius === undefined ? {} : { radius }), ...(stroke === undefined ? {} : { stroke }), ...(cell === undefined ? {} : { cell }) }
 }
 
 /** Registers a drawer for every ring key on the page that the image source does not know yet. Returns the page. */
