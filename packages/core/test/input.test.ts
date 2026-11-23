@@ -12,6 +12,8 @@ describe('mapHubEvent', () => {
     ['scroll top', { textEvent: { eventType: OsEventTypeList.SCROLL_TOP_EVENT } }, { type: 'swipe', dir: 'up' }],
     ['scroll bottom', { sysEvent: { eventType: OsEventTypeList.SCROLL_BOTTOM_EVENT } }, { type: 'swipe', dir: 'down' }],
     ['a long press', { sysEvent: { eventType: OsEventTypeList.LONG_PRESS_EVENT } }, { type: 'activity' }],
+    ['leaving the app', { sysEvent: { eventType: OsEventTypeList.FOREGROUND_EXIT_EVENT } }, { type: 'activity', foreground: 'exit' }],
+    ['coming back to the app', { sysEvent: { eventType: OsEventTypeList.FOREGROUND_ENTER_EVENT } }, { type: 'activity', foreground: 'enter' }],
     ['system exit', { sysEvent: { eventType: OsEventTypeList.SYSTEM_EXIT_EVENT } }, { type: 'exit' }],
     ['list row 0 without index', { listEvent: {} }, { type: 'select', index: 0 }],
     ['list row 3', { listEvent: { currentSelectItemIndex: 3 } }, { type: 'select', index: 3 }],

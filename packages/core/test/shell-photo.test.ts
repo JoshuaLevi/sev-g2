@@ -44,6 +44,18 @@ describe('shell driver', () => {
     expect(s.log.info).toHaveBeenCalledWith('exit dialog requested')
   })
 
+  it('tells the app when the wearer leaves it and comes back, and never as a gesture', async () => {
+    const s = setup()
+    const seen: string[] = []
+    s.app.onForeground = (state) => void seen.push(state)
+    s.advance(1000)
+    s.driver.handle(ev({ sysEvent: { eventType: OsEventTypeList.FOREGROUND_EXIT_EVENT } }))
+    s.advance(1000)
+    s.driver.handle(ev({ sysEvent: { eventType: OsEventTypeList.FOREGROUND_ENTER_EVENT } }))
+    expect(seen).toEqual(['exit', 'enter'])
+    expect(s.gestures).toEqual([])
+  })
+
   it('drops a tap right after a new page, and ticks the app', async () => {
     const s = setup()
     await s.driver.render()

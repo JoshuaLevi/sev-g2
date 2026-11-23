@@ -27,6 +27,8 @@ export interface GlassesApp {
   onGesture(gesture: Gesture, now: number): void
   /** Called on every beat (about once a second). */
   onTick?(now: number): void
+  /** The wearer left the app (another app or the phone in front) or came back. Never a gesture. */
+  onForeground?(state: 'enter' | 'exit', now: number): void
 }
 
 export interface ShellContext {
@@ -93,6 +95,11 @@ export function createDriver(app: GlassesApp, renderer: Renderer, log: Logger, n
     const at = now()
     const verdict = admit(filter, gesture, at)
     filter = verdict.filter
+    if (gesture.type === 'activity' && gesture.foreground) {
+      app.onForeground?.(gesture.foreground, at)
+      void render(true)
+      return
+    }
     if (!verdict.pass || gesture.type === 'activity') return
     paused = false
     if (gesture.type === 'doubleTap') {

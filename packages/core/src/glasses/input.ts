@@ -12,7 +12,8 @@ export type Gesture =
   | { readonly type: 'menu'; readonly itemId: number }
   | { readonly type: 'select'; readonly index: number }
   | { readonly type: 'exit' }
-  | { readonly type: 'activity' }
+  /** Not a gesture. `foreground`: the wearer left the app (exit) or came back (enter). */
+  | { readonly type: 'activity'; readonly foreground?: 'enter' | 'exit' }
 
 interface Envelope {
   readonly eventType?: OsEventTypeList
@@ -45,6 +46,8 @@ export function mapHubEvent(event: EvenHubEvent): Gesture | null {
   if (has(OsEventTypeList.DOUBLE_CLICK_EVENT)) return { type: 'doubleTap' }
   if (has(OsEventTypeList.SCROLL_TOP_EVENT)) return { type: 'swipe', dir: 'up' }
   if (has(OsEventTypeList.SCROLL_BOTTOM_EVENT)) return { type: 'swipe', dir: 'down' }
+  if (has(OsEventTypeList.FOREGROUND_EXIT_EVENT)) return { type: 'activity', foreground: 'exit' }
+  if (has(OsEventTypeList.FOREGROUND_ENTER_EVENT)) return { type: 'activity', foreground: 'enter' }
   if (ACTIVITY.some(has)) return { type: 'activity' }
   if (typeOf(event.listEvent) === OsEventTypeList.CLICK_EVENT) {
     const raw = event.listEvent?.currentSelectItemIndex ?? 0
