@@ -90,12 +90,20 @@ export async function connectApi(options: ApiOptions): Promise<Api> {
   }
 
   let secret = (await remembered()) ?? (await register())
-  const authorized = (init: RequestInit): RequestInit => ({ ...init, headers: { ...(init.headers as Record<string, string> | undefined), Authorization: `Bearer ${secret}` } })
+  /** One registration at a time: calls that fail together with a 401 share it. */
+  let registering: Promise<string> | null = null
+  const withSecret = (init: RequestInit, value: string): RequestInit => ({ ...init, headers: { ...(init.headers as Record<string, string> | undefined), Authorization: `Bearer ${value}` } })
+  const authorized = (init: RequestInit): RequestInit => withSecret(init, secret)
 
   async function call<T>(path: string, init: RequestInit, retried = false): Promise<T> {
-    const response = await timed(`${base}${path}`, authorized(init))
+    const used = secret
+    const response = await timed(`${base}${path}`, withSecret(init, used))
     if (response.status === 401 && options.reRegister && !retried) {
-      secret = await register()
+      // Another call may have registered already: then only retry with its secret.
+      if (secret === used) {
+        registering ??= register().finally(() => (registering = null))
+        secret = await registering
+      }
       return call<T>(path, init, true)
     }
     const body = (await response.json().catch(() => ({}))) as { error?: string; message?: string }

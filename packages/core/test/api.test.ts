@@ -83,6 +83,22 @@ describe('api client', () => {
   })
 })
 
+describe('api client, parallel 401s', () => {
+  it('registers once when several calls find the device unknown at the same time', async () => {
+    let known = 'nobody'
+    const server = fakeServer({
+      'GET /api/me/x': (call) => (call.headers.Authorization === `Bearer ${known}` ? { status: 200, body: { ok: true } } : { status: 401, body: { error: 'unknown device' } }),
+    })
+    const store = memoryStore()
+    await store.set(SECRET_KEY, 'stale')
+    const api = await connectApi({ base: BASE, store, name: 'Cue', fetcher: server.fetcher, reRegister: true })
+    known = 'secret-1'
+    expect(await Promise.all([api.get('/api/me/x'), api.get('/api/me/x'), api.get('/api/me/x')])).toEqual([{ ok: true }, { ok: true }, { ok: true }])
+    expect(server.calls.filter((c) => c.url.endsWith('/api/devices'))).toHaveLength(1)
+    expect(await store.get(SECRET_KEY)).toBe('secret-1')
+  })
+})
+
 describe('api client, backup store (simulator)', () => {
   it('mirrors a new secret into the backup', async () => {
     const server = fakeServer()
