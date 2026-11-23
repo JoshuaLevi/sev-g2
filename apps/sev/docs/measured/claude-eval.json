@@ -1,0 +1,115 @@
+{
+  "summary": {
+    "model": "anthropic/claude-opus-5.5",
+    "passed": 17,
+    "total": 17,
+    "p50Ms": 1970,
+    "p95Ms": 2512,
+    "slowestMs": 2512,
+    "lensWaitsMs": 6000
+  },
+  "cases": [
+    {
+      "name": "demo line: found it, rolling back, fifteen",
+      "ms": 1937,
+      "pass": true,
+      "reasons": []
+    },
+    {
+      "name": "no change, filler words",
+      "ms": 2199,
+      "pass": true,
+      "reasons": []
+    },
+    {
+      "name": "impact said with a number",
+      "ms": 2481,
+      "pass": true,
+      "reasons": []
+    },
+    {
+      "name": "mitigated by failover",
+      "ms": 2160,
+      "pass": true,
+      "reasons": []
+    },
+    {
+      "name": "fix deployed, monitoring, an hour",
+      "ms": 1725,
+      "pass": true,
+      "reasons": []
+    },
+    {
+      "name": "rollback still running is not monitoring yet",
+      "ms": 2131,
+      "pass": true,
+      "reasons": []
+    },
+    {
+      "name": "all clear",
+      "ms": 2512,
+      "pass": true,
+      "reasons": []
+    },
+    {
+      "name": "no cause guessing",
+      "ms": 1970,
+      "pass": true,
+      "reasons": []
+    },
+    {
+      "name": "reply: an ETA question",
+      "ms": 1993,
+      "pass": true,
+      "reasons": []
+    },
+    {
+      "name": "reply: customers can retry",
+      "ms": 1643,
+      "pass": true,
+      "reasons": []
+    },
+    {
+      "name": "half an hour",
+      "ms": 1882,
+      "pass": true,
+      "reasons": []
+    },
+    {
+      "name": "spoken in Dutch stays Dutch",
+      "ms": 1848,
+      "pass": true,
+      "reasons": []
+    },
+    {
+      "name": "recognition errors stay plain",
+      "ms": 1825,
+      "pass": true,
+      "reasons": []
+    },
+    {
+      "name": "impact on a named region",
+      "ms": 2063,
+      "pass": true,
+      "reasons": []
+    },
+    {
+      "name": "ten minutes, spoken as digits",
+      "ms": 1654,
+      "pass": true,
+      "reasons": []
+    },
+    {
+      "name": "a promise is not invented",
+      "ms": 1821,
+      "pass": true,
+      "reasons": []
+    },
+    {
+      "name": "reply: who is on it",
+      "ms": 2029,
+      "pass": true,
+      "reasons": []
+    }
+  ]
+}
