@@ -1,6 +1,6 @@
 // npm run eval:claude: the eval set of spoken updates against the real model (Claude via
-// OpenRouter, OPENROUTER_API_KEY), graded with the same grader as the unit tests. Costs well
-// under $0.10 per run. Prints each case and the score; fails under 15 passing cases.
+// OpenRouter, OPENROUTER_API_KEY), graded with the same grader as the unit tests. About $0.08
+// per run (about half a cent per case). Prints each case and the score; fails under 15 passing cases.
 import { existsSync } from 'node:fs'
 import { createClaude, DEFAULT_CLAUDE_MODEL, formatSpoken } from '../server/claude/claude'
 import { EVAL_SET, grade } from './claude-eval-set'

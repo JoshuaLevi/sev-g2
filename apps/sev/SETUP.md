@@ -41,10 +41,10 @@ The existing key works: one key covers speech to text and Claude.
 grep -q '^OPENROUTER_API_KEY=' .env 2>/dev/null || grep '^OPENROUTER_API_KEY=' ../work/.env >> .env
 npm run smoke:openrouter     # the key, its limit, the speech model is listed
 npm run smoke:claude         # anthropic/claude-opus-5.5 is listed, one formatted update, and how long it took
-npm run eval:claude          # 17 spoken updates against the real model, graded; costs well under $0.10
+npm run eval:claude          # 17 spoken updates against the real model, graded; about $0.08 a run
 ```
 
-Claude runs as `anthropic/claude-opus-5.5` on OpenRouter with low effort and a JSON schema. If `smoke:claude` says the model is not listed or takes more than 6 s, set `SEV_CLAUDE_MODEL=anthropic/claude-sonnet-5.5` (the model Cue uses) in `.env` and on Vercel, and run `eval:claude` again. Privacy settings at https://openrouter.ai/settings/privacy apply (Sev also sends `provider.data_collection: deny` on every call).
+Claude runs as `anthropic/claude-opus-5.5` on OpenRouter with low effort and a JSON schema. Measured: 17 of 17 eval cases pass, median 1.9 s and slowest 2.2 s per draft (the lens waits 6 s), about $0.005 per spoken update (925 prompt and 48 output tokens; OpenRouter routed it to Claude Platform on AWS). If `smoke:claude` says the model is not listed or takes more than 6 s, set `SEV_CLAUDE_MODEL=anthropic/claude-sonnet-5.5` (the model Cue uses) in `.env` and on Vercel, and run `eval:claude` again. Privacy settings at https://openrouter.ai/settings/privacy apply (Sev also sends `provider.data_collection: deny` on every call).
 
 ## 3. Supabase table
 
