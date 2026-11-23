@@ -22,12 +22,26 @@ interface BoxSpec {
   readonly z?: number
 }
 
+/** A frame around a text container. A border is part of the layout: adding or removing one rebuilds the page. */
+export interface BorderSpec {
+  /** Pixels. Use 3 or more on the lens: thinner lines vanish on the waveguide. */
+  readonly width: number
+  /**
+   * SDK Border_Color. Seen in simulator 0.9.5: 15 draws a full-brightness frame. Other values are
+   * not checked yet. The frame takes room inside the box: keep height - 2 * width - 2 * padding at
+   * 27 px or more, or the firmware shows a scroll bar.
+   */
+  readonly color: number
+  readonly radius?: number
+}
+
 export interface TextSpec extends BoxSpec {
   readonly kind: 'text'
   readonly content: string
   readonly capture: boolean
   readonly padding: number
   readonly brightness: Brightness
+  readonly border?: BorderSpec
 }
 
 export interface ListSpec extends BoxSpec {

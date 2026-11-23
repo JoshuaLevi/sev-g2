@@ -23,3 +23,21 @@ describe('zOrderIndex on the SDK page', () => {
     expect(toStartUpPage(spec).textObject?.[0]?.zOrderIndex).toBeUndefined()
   })
 })
+
+describe('text borders on the SDK page', () => {
+  it('sends a border when the spec has one, and none otherwise', () => {
+    const spec: ScreenSpec = {
+      name: 'p',
+      menu: [],
+      containers: [
+        { kind: 'text', id: 1, name: 'hero', x: 0, y: 44, width: 280, height: 40, content: 'STOP 4.7% AWAY', capture: false, padding: 4, brightness: 4, border: { width: 3, color: 15, radius: 4 } },
+        { kind: 'text', id: 2, name: 'in', x: 0, y: 0, width: 576, height: 288, content: ' ', capture: true, padding: 0, brightness: 0 },
+      ],
+    }
+    const [hero, plain] = toStartUpPage(spec).textObject ?? []
+    expect(hero).toMatchObject({ borderWidth: 3, borderColor: 15, borderRadius: 4 })
+    expect(plain!.borderWidth).toBe(0)
+    expect(plain!.borderColor).toBeUndefined()
+  })
+})
+
