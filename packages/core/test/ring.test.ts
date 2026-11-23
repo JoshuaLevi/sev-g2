@@ -32,12 +32,15 @@ describe('ringTimer', () => {
     expect(ringStroke(20)).toBe(3)
   })
 
-  it('counting: the remaining share is lit from 12 o clock clockwise, the spent part a dim track', () => {
+  it('counting: the remaining share is a lit band from 12 o clock clockwise, the spent part a thin dim line', () => {
     const r = ringTimer(spec({ fraction: 0.25 }))
     expect(onBand(r, 0.02)).toBe(LIT)
     expect(onBand(r, 0.2)).toBe(LIT)
     expect(onBand(r, 0.3)).toBe(DIM)
     expect(onBand(r, 0.75)).toBe(DIM)
+    // The dim track is thin: the band's outer edge is off where the ring is spent.
+    const [ox, oy] = polar(64, 64, 63 - 1.5, 0.75)
+    expect(at(r, ox, oy)).toBe(0)
     // Corners and the empty middle stay off (transparent on the lens).
     expect(at(r, 1, 1)).toBe(0)
     expect(at(r, 64, 64)).toBe(0)
@@ -75,6 +78,11 @@ describe('ringTimer', () => {
     expect(inBox(big, 30).filter((v) => v === 0).length).toBeGreaterThan(50)
     const small = ringTimer(spec({ size: 56, state: 'late' }))
     expect(inBox(small, 12).every((v) => v === LIT)).toBe(true)
+  })
+
+  it('two digits fit the 56 px ring at cell 3', () => {
+    const r = ringTimer(spec({ size: 56, fraction: 0.8, label: '12' }))
+    expect(inBox(r, 12).filter((v) => v === LIT).length).toBeGreaterThan(30)
   })
 
   it('leaves a label out when it would not fit inside the ring', () => {

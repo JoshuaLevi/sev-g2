@@ -26,8 +26,8 @@ export interface RingSpec {
 const STATES: readonly RingState[] = ['counting', 'due', 'late']
 const MIN_SIZE = 20
 const MAX_SIZE = 144
-/** Text must stay this far inside the ring's inner edge. */
-const FIT = 0.85
+/** The spent part of the ring: a thin dim line in the middle of the band, so the lit part reads by its thickness too. */
+const TRACK = 3
 
 /** The ring's stroke: 12 px at 128, never under 3 px. */
 export function ringStroke(size: number): number {
@@ -36,14 +36,14 @@ export function ringStroke(size: number): number {
 
 const cleanLabel = (label: string): string => [...label].filter((ch) => GLYPH_CHARS.includes(ch) && ch !== ' ').join('')
 
-/** The biggest cell (4, then 3) at which `width(cell)` x `height(cell)` fits a circle of `room` diameter, or 0. */
-function cellThatFits(room: number, width: (cell: number) => number, height: (cell: number) => number, cells: readonly number[]): number {
-  return cells.find((cell) => Math.hypot(width(cell), height(cell)) <= room * FIT) ?? 0
+/** The biggest cell at which a centred `width(cell)` x `height(cell)` box keeps its corners inside a circle of `radius`, or 0. */
+function cellThatFits(radius: number, width: (cell: number) => number, height: (cell: number) => number, cells: readonly number[]): number {
+  return cells.find((cell) => Math.hypot(width(cell) / 2, height(cell) / 2) <= radius) ?? 0
 }
 
-function drawLabel(r: Raster, text: string, room: number, value: number): void {
+function drawLabel(r: Raster, text: string, radius: number, value: number): void {
   if (!text) return
-  const cell = cellThatFits(room, (c) => measureCells(text) * c, (c) => GLYPH_ROWS * c, [4, 3])
+  const cell = cellThatFits(radius, (c) => measureCells(text) * c, (c) => GLYPH_ROWS * c, [4, 3])
   if (cell === 0) return
   const c = r.width / 2
   drawPixelText(r, text, Math.round(c - (measureCells(text) * cell) / 2), Math.round(c - (GLYPH_ROWS * cell) / 2), cell, value)
@@ -58,20 +58,21 @@ export function ringTimer(spec: RingSpec): Raster {
   const label = cleanLabel(spec.label)
   if (spec.state === 'due') {
     fillCircle(r, c, c, outer, MID)
-    drawLabel(r, label, outer * 2, 0)
+    drawLabel(r, label, outer, 0)
     return r
   }
   if (spec.state === 'late') {
     fillCircle(r, c, c, outer, LIT)
     const word = 'LATE'
-    const cell = cellThatFits(outer * 2, (k) => (word.length * LETTER_COLS + word.length - 1) * k, (k) => LETTER_ROWS * k, [3])
+    const cell = cellThatFits(outer, (k) => (word.length * LETTER_COLS + word.length - 1) * k, (k) => LETTER_ROWS * k, [3])
     if (cell > 0) drawLetters(r, word, c, c, cell, 0)
     return r
   }
   const fraction = Math.max(0, Math.min(1, spec.fraction))
-  fillArc(r, c, c, inner, outer, 0, 1, DIM)
+  const middle = (inner + outer) / 2
+  fillArc(r, c, c, middle - TRACK / 2, middle + TRACK / 2, 0, 1, DIM)
   if (fraction > 0) fillArc(r, c, c, inner, outer, 0, fraction, LIT)
-  drawLabel(r, label, inner * 2, LIT)
+  drawLabel(r, label, inner, LIT)
   return r
 }
 
