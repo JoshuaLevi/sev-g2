@@ -1,6 +1,6 @@
 // Simulator check: starts the server, the dev server and the official simulator, walks a whole
 // incident in DEMO with the simulator's automation API (pick the channel, the notice, the card
-// that needs you, one tap to post the default, the update falling due, speaking an update, the
+// that needs you, one tap to post the default, the update falling due, holding to speak an update, the
 // confirm with the destination, the quiet page, resolve with the postmortem and review slot),
 // saves a screenshot of each key screen to demo/verify/, and fails on console problems.
 // SIM_QUERY="" runs the live path instead: the first launch without Slack keys.
@@ -88,11 +88,10 @@ async function main() {
     // The made-up update falls due 30 s after the session opened.
     await step(null, 'update ', 45_000)
     await shot('07-update-due')
-    await swipeTo('speak')
-    await shot('08-speak-option', 300)
-    await step('click', 'listen ')
-    await shot('09-listening', 300)
-    await step('click', 'heard ')
+    // Hold to speak: press, the listening page after 400 ms, release to finish.
+    await step('long_press', 'listen ')
+    await shot('08-hold-to-speak', 300)
+    await step('long_press_release', 'heard ')
     await shot('10-heard', 200)
     await step(null, 'confirm-update', 15_000)
     await shot('11-confirm-update')

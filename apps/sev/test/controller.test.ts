@@ -6,7 +6,7 @@ import { validateSpec } from '@headsup/core/screens/limits'
 import type { ScreenSpec, TextSpec } from '@headsup/core/screens/spec'
 import { ApiError } from '@headsup/core/app/api'
 import { scriptedCapture } from '../src/app/capture'
-import { createController, LISTEN_S } from '../src/app/controller'
+import { createController, HOLD_SHOW_MS, LISTEN_S } from '../src/app/controller'
 import type { SevBackend } from '../src/backend'
 import { createDemoBackend, DEMO_SPOKEN } from '../src/demo/backend'
 import { MENU } from '../src/screens/pages'
@@ -39,6 +39,7 @@ function harness(backend?: SevBackend) {
     for (let i = 0; i < 20; i += 1) await Promise.resolve()
   }
   async function advance(ms: number) {
+    if (!Number.isFinite(ms)) throw new Error(`advance(${ms})`)
     const end = now + ms
     for (;;) {
       timers.sort((a, b) => a.at - b.at)
@@ -248,6 +249,68 @@ describe('the card under your finger', () => {
     // Ten seconds without input: the update card takes over.
     await h.advance(11_000)
     expect(h.screen().name).toBe('update')
+  })
+})
+
+describe('hold to speak', () => {
+  const holdStart: Gesture = { type: 'holdStart' }
+  const holdEnd: Gesture = { type: 'holdEnd' }
+  async function calm() {
+    const h = harness()
+    await h.controller.boot()
+    await h.input({ type: 'select', index: 0 })
+    await h.input(down)
+    await h.input(tap)
+    await h.advance(200)
+    expect(h.screen().name).toBe('calm')
+    return h
+  }
+
+  it('hold on the calm page: listening shows after 400 ms, release gives Heard, then the draft to confirm', async () => {
+    const h = await calm()
+    await h.input(holdStart)
+    expect(h.screen().name).toBe('calm')
+    await h.advance(HOLD_SHOW_MS + 50)
+    expect(h.screen().name).toBe('listen')
+    expect(h.text('title')).toBe(`Listening... release to finish (${LISTEN_S} s)`)
+    expect(h.text('hint')).toBe('release = done')
+    await h.input(holdEnd)
+    await h.advance(1500)
+    expect(h.screen().name).toBe('confirm-update')
+  })
+
+  it('a short hold does nothing: no listening, no draft', async () => {
+    const h = await calm()
+    h.controller.onGesture(holdStart, h.now)
+    await h.advance(100)
+    h.controller.onGesture(holdEnd, h.now)
+    await h.advance(2000)
+    expect(h.screen().name).toBe('calm')
+    expect(h.lines.some((l) => l.includes('mode=listen'))).toBe(false)
+  })
+
+  it('hold on a message card answers that card in its thread', async () => {
+    const h = await calm()
+    await h.advance(8000)
+    expect(h.screen().name).toMatch(/^card-msg:/)
+    await h.input(holdStart)
+    await h.advance(HOLD_SHOW_MS + 50)
+    expect(h.text('dest')).toBe('DEMO -> #inc-edge-feed · thread Maya · as Sam')
+    await h.input(holdEnd)
+    await h.advance(1500)
+    expect(h.screen().name).toBe('confirm-reply')
+  })
+
+  it('the menu during a hold cancels it', async () => {
+    const h = await calm()
+    await h.input(holdStart)
+    await h.advance(HOLD_SHOW_MS + 50)
+    expect(h.screen().name).toBe('listen')
+    await h.input({ type: 'menu', itemId: MENU.cadence })
+    await h.input(holdEnd)
+    await h.advance(1500)
+    expect(h.screen().name).not.toBe('confirm-update')
+    expect(h.screen().name).not.toBe('listen')
   })
 })
 

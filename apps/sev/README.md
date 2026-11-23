@@ -37,6 +37,7 @@ Each claim names its code and a test; run it in `apps/sev` with the command show
 | A Slack retry stores a message once | `server/slack/events.ts` | store a followed channel message once | `npx vitest run -t "store a followed channel message once"` |
 | The incident's data is gone at resolve; Delete my data leaves nothing of the device | `server/incidents.ts`, `server/records.ts` | makes the doc from your own posts only; delete my data revokes the token | `npx vitest run -t "makes the doc from your own posts only"` and `npx vitest run -t "delete my data revokes the token"` |
 | Audio is never kept | `server/routes/device.ts` | audio is never kept | `npx vitest run -t "audio is never kept"` |
+| Hold to speak: listening after 400 ms, release finishes, a short hold does nothing | `src/app/controller.ts`, `packages/core/src/glasses/input.ts` | hold on the calm page; a short hold does nothing | `npx vitest run -t "hold on the calm page"` and `npx vitest run -t "a short hold does nothing"` |
 | Every lens page fits the display limits, live and DEMO | `src/screens/pages.ts` | fit the limits with long content | `npx vitest run -t "fit the limits with long content"` |
 | Slack events are answered within 3 s on Vercel | `server/slack/events.ts`, `scripts/smoke.ts` | NOT RUN YET: `npm run smoke:slack-events` once the Slack app exists | NOT RUN YET |
 | The live loop: mention to card, tap to Slack, double tap posts once | `scripts/measure-slack.ts` | NOT RUN YET: `npm run measure:slack` once the Slack app exists | NOT RUN YET |
@@ -61,7 +62,7 @@ You open Sev when you are paged; it doesn't page you. Even Hub apps run only in 
 
 **1. Away from your desk, on call.** You are walking back from lunch, at the coffee bar, at the school gate. The page comes in; your laptop is in your bag. Support asks in `#inc-gameday` "Customers asking, ETA?". On the lens: `Maya (Support) asks:` and her question. You swipe to `On it, back in 10 min.`, check `-> #inc-gameday · thread Maya · as Joshua` and tap `Post`. Maya has her answer in the thread before you are near a keyboard.
 
-**2. On the call, walking in.** You join the bridge call on your phone with earbuds and walk into the building. The update timer runs out: `Update due · last one 15m ago`. You choose Speak and say it once, to the call: "We found it, a bad config change on the feed, rolling back, next update in fifteen." Your colleagues hear it, and the lens shows Claude's draft in your team's template: `Identified · Bad config change on the feed, rolling back · Next update 15:00`. One tap and it is in Slack too.
+**2. On the call, walking in.** You join the bridge call on your phone with earbuds and walk into the building. The update timer runs out: `Update due · last one 15m ago`. You hold the touchpad and say it once, to the call, then let go: "We found it, a bad config change on the feed, rolling back, next update in fifteen." Your colleagues hear it, and the lens shows Claude's draft in your team's template: `Identified · Bad config change on the feed, rolling back · Next update 15:00`. One tap and it is in Slack too.
 
 **3. At your desk, sharing your screen.** Your hands are in the terminal and your screen is shared on the call, so opening Slack would be a context switch and would put the whole channel on everyone's screen. Another stakeholder asks for an ETA; you glance, tap, and keep typing. When the fix is out, menu > Resolve incident: a postmortem draft in Google Drive, a review slot on your calendar, one message in the channel, and the incident's data is deleted.
 
@@ -86,7 +87,7 @@ Each interruption is a two-second glance and one tap, or one sentence you were g
 | Card | `Maya (Support) asks:`, `Customers asking, ETA?`, her initials tile, `▶ Still investigating. Next update 14:45.` | swipe: `On it, back in 10 min`, `Speak a reply`, `Skip`; tap chooses |
 | Update due | `Update due · last one 15m ago`, `▶ No change, still investigating. Next 15:00` | swipe: Speak, Identified, Mitigated, Monitoring, Resolved, Later (5 min) |
 | Confirm | `-> #inc-edge-feed · thread Maya · as Joshua`, every word that will be posted (never cut with `...`: a long draft shows as `Part 1/2 · swipe: rest`, and `▶ Post   Cancel` comes only on the last part), and whether it is a `Claude draft`, `Your words as heard` or a `Tap default` | before every post, no exceptions; only a tap confirms, and not in the first 700 ms after the card is on the lens |
-| Speak | `Listening... tap to stop (15 s)`, then `Heard: ...`, then the Claude draft on the confirm card | tap or 15 s stops; silence says `Didn't catch that` |
+| Speak | hold on the calm, update or card page: `Listening... release to finish (15 s)`, then `Heard: ...`, then the Claude draft on the confirm card. Or the `Speak` option, then `Listening... tap to stop` | release (or a tap) or 15 s stops; a hold under 400 ms does nothing; silence says `Didn't catch that` |
 | Resolve | `Resolve #inc-edge-feed? 48m`, `Postmortem draft -> your Google Drive`, `Review -> your Calendar` | `Create both / Only resolve / Cancel` |
 | Resolved | `Doc + review posted in the channel`, `Review <day> 10:30 on your calendar`, `This incident's data is deleted` | tap: the next incident |
 
@@ -211,13 +212,13 @@ Why this shape: the Events API answers inside Slack's 3 seconds because the webh
 - **Slack**: user scopes `channels:history` and `groups:history` let the app receive messages from every channel you are in; Sev stores only the one you follow and drops the rest in memory. Slack needs an `https` URL for sign-in and events, so the Slack part runs on the deployed server, not on `localhost`.
 - **Google**: Sev's Google app is not verified by Google. With its own External project it needs only `drive.file` (non-sensitive) and two Calendar scopes (not on Google's restricted list); if a Calendar scope counts as sensitive, users see Google's unverified-app screen and at most 100 new users can connect until Google verifies it. Slack works without Google.
 - **Not built**: the head-nod reaction (the :eyes: reaction is in the menu instead), invitations for the review, several incidents at once, and anything outside Slack, Drive and Calendar (PagerDuty, Opsgenie, incident.io, status pages).
-- **Hold to speak** is not available to apps (hold opens the menu), so speaking starts from a `Speak` option.
+- **Hold to speak** is proven in simulator 0.9.5, where a long press and its release reach the app; on the glasses it is not tried yet. A hold within 500 ms of a tap is the system menu gesture (tap, then hold), so Sev leaves that one alone. The `Speak` option stays as the fallback.
 
 ## Feature requests
 
 1. **Even Hub: an "urgent open" intent.** A server, with the wearer's permission, brings a Hub app to the foreground. Today an incident app can never be opened by the page itself.
 2. **Even Hub: a documented keep-alive for long foreground sessions with the phone locked.** An incident lasts 30 to 90 minutes.
-3. **Even Hub: a push-to-talk gesture reserved for apps.** Hold belongs to the menu, so "hold and speak" cannot be built.
+3. **Even Hub: confirming with the R1 ring as its own, reliable event.** A post goes out as you; a ring press that is always a confirm (and never a scroll) would make that one tap unmistakable.
 4. **Slack: user tokens limited to chosen channels.** `channels:history` covers every public channel the user is in, even though Sev needs one.
 5. **Slack: a `user_mention` event** (like `app_mention`, for the authorizing user), so an app need not receive every channel message to find mentions of you.
 

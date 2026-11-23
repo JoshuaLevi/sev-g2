@@ -1,8 +1,9 @@
 // The Sev lens: one incident session, one card at a time. Polls the server every 3 s while a
 // card is open (5 s otherwise), shows the one thing that needs you with the smart default
 // under it, and never posts without the confirm card (destination, words, Post / Cancel).
-// A double tap is the system exit dialog (the shell); hold-to-speak is not available to apps,
-// so speaking starts from a "Speak" option and stops on a tap or after 15 s.
+// A double tap is the system exit dialog (the shell). Speaking: hold and speak, release to
+// finish (holds come from the shell with startShell({ holds: true })), or the "Speak" option
+// and a tap to stop; 15 s at most either way.
 import { ApiError } from '@headsup/core/app/api'
 import type { Gesture } from '@headsup/core/glasses/input'
 import { CELEBRATION } from '@headsup/core/glasses/frames'
@@ -24,6 +25,8 @@ export const POLL_CALM_MS = 5000
 export const POLL_SETUP_MS = 4000
 export const IDLE_MS = 15_000
 export const LISTEN_S = 15
+/** A hold shorter than this is not a hold to speak (the simulator's keep-awake nudge is one). */
+export const HOLD_SHOW_MS = 400
 /** Without an answer for this long, the lens says the server is not answering. */
 export const STALE_MS = 15_000
 /** A card stays under the wearer's finger until this long without input (and at least this long on screen). */
@@ -70,6 +73,8 @@ interface ListenState {
   readonly card: CardView | null
   readonly startedAt: number
   readonly dest: string
+  /** Started by a hold: release finishes it. */
+  readonly held: boolean
 }
 
 const randomKey = (): string => `k${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`
@@ -305,14 +310,18 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
     step(1)
   }
 
-  async function startListening(m: 'update' | 'reply', card: CardView | null): Promise<void> {
+  async function startListening(m: 'update' | 'reply', card: CardView | null, held = false): Promise<void> {
     capture = deps.capture(m)
-    listen = { mode: m, card, startedAt: deps.now(), dest: m === 'reply' ? destination(card) : `${destination(null)} · update` }
-    go('listen')
-    render()
+    listen = { mode: m, card, startedAt: deps.now(), dest: m === 'reply' ? destination(card) : `${destination(null)} · update`, held }
+    // A hold shows the listening page only once it is a real hold; the mic is already open.
+    if (!held) {
+      go('listen')
+      render()
+    }
     const ok = await capture.start()
     if (!ok) {
       capture = null
+      listen = null
       show('The microphone did not open', 'Use the tap defaults, or try again', 'session')
       return
     }
@@ -327,6 +336,37 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
       }, 1000)
     }
     beat()
+  }
+
+  /** A hold on the calm, update or card page: speak an update, or a reply to the card. */
+  function holdStart(): void {
+    if (capture || (mode !== 'session' && mode !== 'update') || !session()) return
+    const card = mode === 'update' ? null : (shown?.card ?? null)
+    const reply = card !== null && card.kind !== 'update'
+    const startedAt = deps.now()
+    void startListening(reply ? 'reply' : 'update', reply ? card : null, true)
+    deps.later(() => {
+      if (listen?.held && listen.startedAt === startedAt && capture && mode !== 'listen') {
+        go('listen')
+        render()
+      }
+    }, HOLD_SHOW_MS)
+  }
+
+  function holdEnd(): void {
+    if (!listen?.held || !capture) return
+    if (deps.now() - listen.startedAt < HOLD_SHOW_MS) return cancelListening()
+    void stopListening()
+  }
+
+  /** Drops the recording without a word: a short hold, or the menu during a hold. */
+  function cancelListening(): void {
+    cancelTick?.()
+    capture?.cancel()
+    capture = null
+    const wasShown = mode === 'listen'
+    listen = null
+    if (wasShown) go('session')
   }
 
   async function stopListening(): Promise<void> {
@@ -558,7 +598,7 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
         return pending ? confirmPage({ kind: pending.kind, dest: pending.dest, lines: pending.parts[pending.part] ?? [' '], part: pending.part, parts: pending.parts.length, note: pending.note, retry: pending.retry, choice, busy }, demo) : sessionPage(now)
       case 'listen': {
         const left = listen ? Math.max(0, LISTEN_S - Math.floor((now - listen.startedAt) / 1000)) : LISTEN_S
-        return listenPage(listen?.dest ?? '-> Slack', left, demo)
+        return listenPage(listen?.dest ?? '-> Slack', left, demo, listen?.held ?? false)
       }
       case 'heard':
         return heardPage(heard, demo)
@@ -578,6 +618,10 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
 
   function onGesture(g: Gesture, at: number): void {
     lastInputAt = at
+    if (g.type === 'holdStart') return holdStart()
+    if (g.type === 'holdEnd') return holdEnd()
+    // The menu during a hold cancels the recording, then does its own thing.
+    if (g.type === 'menu' && listen?.held) cancelListening()
     // Only a tap confirms, and not in the first 700 ms: a tap meant for the page before never posts.
     if (g.type === 'tap' && CONFIRMING.has(mode) && at - shownAt < ARM_MS) {
       log.info(`tap ignored: the card arms for ${ARM_MS} ms`)
