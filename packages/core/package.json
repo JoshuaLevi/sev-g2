@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Shared glasses core: shell with native timers, renderer with upgrade-or-rebuild planning and text pacing, gestures, frames, rasterizer, PNG, photo and initials tiles, mic and WAV, host storage, heartbeat, API client, simulator helpers. Extracted from Next (existed before 23 Nov 2026), extended 21-22 Nov 2026.",
+  "description": "Shared glasses core: shell with native timers, renderer with upgrade-or-rebuild planning and text pacing, gestures, frames, rasterizer, PNG, photo and initials tiles, mic and WAV, host storage, heartbeat, API client, simulator helpers. Extracted from our earlier Even Hub app Next and extended since.",
   "exports": {
     "./*": "./src/*.ts",
     "./scripts/*": "./scripts/*"
