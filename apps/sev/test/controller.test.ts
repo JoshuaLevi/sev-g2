@@ -13,12 +13,13 @@ import { MENU } from '../src/screens/pages'
 
 const T0 = Date.UTC(2026, 10, 23, 13, 0, 0)
 
-function harness(backend?: SevBackend) {
+/** A harness on the DEMO backend; `backend` replaces it, or wraps it (sharing the harness clock). */
+function harness(backend?: SevBackend | ((demo: ReturnType<typeof createDemoBackend>) => SevBackend)) {
   let now = T0
   let timers: Array<{ at: number; fn: () => void }> = []
   const lines: string[] = []
   const demo = createDemoBackend(() => now)
-  const b = backend ?? demo
+  const b = typeof backend === 'function' ? backend(demo) : (backend ?? demo)
   const controller = createController({
     backend: b,
     capture: (mode) => scriptedCapture(demo.spoken(mode)),
@@ -287,6 +288,23 @@ describe('hold to speak', () => {
     await h.advance(2000)
     expect(h.screen().name).toBe('calm')
     expect(h.lines.some((l) => l.includes('mode=listen'))).toBe(false)
+  })
+
+  it('short holds do not count as input: the quiet page still comes', async () => {
+    // A quiet incident: nothing needs the wearer.
+    const h = harness((demo) => ({ ...demo, now: async () => ({ ...(await demo.now()), card: null, more: 0 }) }))
+    await h.controller.boot()
+    await h.input({ type: 'select', index: 0 })
+    await h.input(down)
+    await h.input(tap)
+    await h.advance(200)
+    for (let i = 0; i < 5; i += 1) {
+      h.controller.onGesture({ type: 'holdStart' }, h.now)
+      await h.advance(50)
+      h.controller.onGesture({ type: 'holdEnd' }, h.now)
+      await h.advance(3950)
+    }
+    expect(h.screen().name).toBe('quiet')
   })
 
   it('hold on a message card answers that card in its thread', async () => {

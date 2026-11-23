@@ -347,6 +347,7 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
     void startListening(reply ? 'reply' : 'update', reply ? card : null, true)
     deps.later(() => {
       if (listen?.held && listen.startedAt === startedAt && capture && mode !== 'listen') {
+        lastInputAt = deps.now()
         go('listen')
         render()
       }
@@ -617,9 +618,11 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
   }
 
   function onGesture(g: Gesture, at: number): void {
-    lastInputAt = at
+    // A hold counts as input only once it is a real hold (see holdStart): a short one, such as
+    // the simulator's keep-awake nudge, must not keep the quiet page away or hold a card.
     if (g.type === 'holdStart') return holdStart()
     if (g.type === 'holdEnd') return holdEnd()
+    lastInputAt = at
     // The menu during a hold cancels the recording, then does its own thing.
     if (g.type === 'menu' && listen?.held) cancelListening()
     // Only a tap confirms, and not in the first 700 ms: a tap meant for the page before never posts.
