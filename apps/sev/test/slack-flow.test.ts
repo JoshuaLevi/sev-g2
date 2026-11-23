@@ -2,6 +2,7 @@
 // pick a channel (one backfill of 15), the card from an event, the post as the user in the
 // right thread, idempotency, rate limits, a revoked token, reactions and deleting data.
 import { describe, expect, it } from 'vitest'
+import { pcmToWav } from '@headsup/core/audio/wav'
 import { createSealer } from '../server/seal'
 import { form, slackError, slackOk } from './fake-http'
 import { FULL_ENV, setup, slackTs, START } from './harness'
@@ -207,6 +208,21 @@ describe('the incident loop', () => {
     expect(now.problem).toBe('Slack sign-in was revoked, connect Slack again')
     const status = (await (await s.get('/api/me/status')).json()) as { slack: { state: string } }
     expect(status.slack.state).toBe('error')
+  })
+
+  it('speech with the OpenRouter credit used up answers in words, and the menu still works', async () => {
+    const s = await following()
+    await s.follow()
+    s.http.on('openrouter.ai', { status: 402, json: {} })
+    // Half a second of a loud tone, so the silence gate lets it through to the model.
+    const pcm = new Uint8Array(16_000)
+    const view = new DataView(pcm.buffer)
+    for (let i = 0; i < 8000; i += 1) view.setInt16(i * 2, Math.round(8000 * Math.sin(i / 5)), true)
+    const r = await s.app.request('/api/me/transcribe', { method: 'POST', headers: { Authorization: `Bearer ${s.secret}`, 'Content-Type': 'audio/wav' }, body: pcmToWav(pcm) as unknown as BodyInit })
+    expect(r.status).toBe(409)
+    expect(await r.json()).toMatchObject({ error: 'Voice budget used up · menu still works' })
+    // A tap default still posts.
+    expect((await s.post('/api/me/post', { cardId: 'update', kind: 'update', text: 'No change', threadTs: null, status: null, idempotencyKey: idem(11) })).status).toBe(200)
   })
 
   it('validates posts: thread for replies, length, key', async () => {

@@ -321,7 +321,7 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
         text = answer.nothingHeard ? null : answer.text
       }
     } catch (error: unknown) {
-      show('Speech failed', error instanceof Error ? error.message : 'Try again', 'session')
+      voiceFailed('Speech failed', error)
       return
     }
     if (!text) {
@@ -336,8 +336,15 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
       const note = draft.source === 'claude' ? (demo ? 'DEMO: a made-up Claude draft · check it' : 'Formatted by Claude · check before posting') : `${draft.problem ?? 'Claude unavailable'} · post as spoken?`
       confirmFrom({ kind: l.mode, text: draft.text, threadTs: l.mode === 'reply' ? (l.card?.threadTs ?? null) : null, cardId: l.card?.id ?? 'update', status: l.mode === 'update' ? draft.status : null, dest: l.dest, note })
     } catch (error: unknown) {
-      show('Could not make a draft', error instanceof Error ? error.message : 'Try again', 'session')
+      voiceFailed('Could not make a draft', error)
     }
+  }
+
+  /** A used-up voice budget is the headline itself; other failures keep their title. */
+  function voiceFailed(title: string, error: unknown): void {
+    const message = error instanceof Error ? error.message : 'Try again'
+    if (message.startsWith('Voice budget used up')) show(message, 'Tap defaults and the menu still work', 'session')
+    else show(title, message, 'session')
   }
 
   async function resolveNow(createBoth: boolean): Promise<void> {

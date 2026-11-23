@@ -3,7 +3,7 @@
 // summary of a postmortem draft from the session log. Every request asks OpenRouter to route
 // only to providers that neither keep nor train on prompts (provider.data_collection = deny).
 // No Slack content is used to train anything.
-import { createOpenRouter, type ChatOptions, type Fetcher, type OpenRouter } from '@headsup/server/openrouter'
+import { createOpenRouter, statusMessage, type ChatOptions, type Fetcher, type OpenRouter } from '@headsup/server/openrouter'
 import type { Status } from '../../shared/incident'
 import { inventedNumbers, parseJsonObject, readUpdate, spokenFallback, systemPrompt, UPDATE_SCHEMA, userPrompt, type FormattedUpdate, type Mode } from './format'
 
@@ -14,6 +14,10 @@ export const FORMAT_TIMEOUT_MS = 6000
 export const POSTMORTEM_TIMEOUT_MS = 25_000
 
 export const PRIVATE_FIELDS = { provider: { data_collection: 'deny' } } as const
+
+/** What @headsup/server/openrouter says for HTTP 402, and what the lens says instead. */
+export const CREDIT_USED_UP = statusMessage(402)
+export const VOICE_BUDGET_USED_UP = 'Voice budget used up'
 
 export function createClaude(key: string, fetcher?: Fetcher): OpenRouter {
   return createOpenRouter(key, fetcher, 'Sev', { extra: PRIVATE_FIELDS })
@@ -48,7 +52,7 @@ export async function formatSpoken(ai: OpenRouter | null, model: string, transcr
   let result = await ai.chat(messages, formatOptions(model, true))
   // A route without structured outputs refuses the schema with a 400: ask for plain JSON once.
   if (!result.ok && result.message === 'OpenRouter error 400') result = await ai.chat(messages, formatOptions(model, false))
-  if (!result.ok) return fallback(result.message === 'OpenRouter did not answer' ? 'Claude was too slow' : `Claude unavailable (${result.message})`)
+  if (!result.ok) return fallback(result.message === 'OpenRouter did not answer' ? 'Claude was too slow' : result.message === CREDIT_USED_UP ? VOICE_BUDGET_USED_UP : `Claude unavailable (${result.message})`)
   const read = readUpdate(parseJsonObject(result.text))
   if (!read.ok) return fallback('Claude answered in the wrong shape')
   if (inventedNumbers(read.update, transcript).length > 0) return fallback('Claude added a number you did not say')

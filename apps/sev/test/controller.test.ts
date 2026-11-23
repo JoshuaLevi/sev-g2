@@ -241,6 +241,23 @@ describe('the follow notice', () => {
   })
 })
 
+describe('voice budget', () => {
+  it('a used-up budget says so on the lens instead of failing silently', async () => {
+    const backend = createDemoBackend(() => T0)
+    const h = harness({ ...backend, draft: () => Promise.reject(new Error('Voice budget used up · menu still works')) })
+    await h.controller.boot()
+    await h.input({ type: 'select', index: 0 })
+    await h.input(down)
+    await h.input(tap)
+    await h.advance(200)
+    await h.input({ type: 'menu', itemId: MENU.speak })
+    await h.input(tap)
+    await h.advance(500)
+    expect(h.screen().name).toBe('message')
+    expect(h.text('msg')).toBe('Voice budget used up · menu still works')
+  })
+})
+
 describe('setup pages (live path)', () => {
   const offline = (patch: Partial<SevBackend>): SevBackend => ({ ...createDemoBackend(() => T0), demo: false, ...patch })
 

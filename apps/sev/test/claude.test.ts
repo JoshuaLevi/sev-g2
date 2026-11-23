@@ -78,6 +78,11 @@ describe('answer checks and fallbacks', () => {
     expect((await formatSpoken(ai, DEFAULT_CLAUDE_MODEL, spoken, 'investigating', 'update')).problem).toBe('Claude was too slow')
   })
 
+  it('a used-up OpenRouter credit says so in words the lens can show', async () => {
+    const { ai } = claudeWith({ status: 402, json: {} })
+    expect((await formatSpoken(ai, DEFAULT_CLAUDE_MODEL, spoken, 'investigating', 'update')).problem).toBe('Voice budget used up')
+  })
+
   it('reads JSON inside code fences and chatter', () => {
     expect(parseJsonObject('```json\n{"a":1}\n```')).toEqual({ a: 1 })
     expect(readUpdate(parseJsonObject('{"status":"mitigated","impact":" ","action":"Failed over.","nextUpdateMinutes":0}'))).toEqual({ ok: true, update: { status: 'mitigated', impact: '', action: 'Failed over', nextUpdateMinutes: 0 } })

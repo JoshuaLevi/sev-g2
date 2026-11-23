@@ -12,7 +12,7 @@ import { findReviewSlot, reviewWindow } from '../shared/slots'
 import { renderReply, renderUpdate, usableTemplate } from '../shared/template'
 import { clock, dayLabel, MINUTE } from '../shared/time'
 import type { CardView, ChannelRow, Draft, MemberRow, NowView, PostRequest, PostResult, ResolveRequest, ResolveResult, Settings } from '../shared/types'
-import { formatSpoken } from './claude/claude'
+import { CREDIT_USED_UP, formatSpoken, VOICE_BUDGET_USED_UP } from './claude/claude'
 import type { Mode } from './claude/format'
 import { postmortemHtml, writeSummary, type ChannelLine } from './claude/postmortem'
 import { Refusal } from './errors'
@@ -250,6 +250,8 @@ export async function transcribe(ctx: Ctx, wav: Uint8Array): Promise<{ text: str
   const result = await ctx.services.ai.transcribe(wav, TRANSCRIBE_HINT)
   if (result.ok) return { text: result.text, nothingHeard: false }
   if (result.nothingHeard) return { text: null, nothingHeard: true }
+  // A used-up credit is a state the wearer should see in words: the tap defaults still post.
+  if (result.message === CREDIT_USED_UP) throw new Refusal(`${VOICE_BUDGET_USED_UP} · menu still works`, 409)
   throw new ServiceError('OpenRouter', 502, result.message)
 }
 
