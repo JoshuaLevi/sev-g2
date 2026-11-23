@@ -4,20 +4,19 @@
 //   sev:follow:<team>:<channel>:<device>   this device follows this channel (24 h, refreshed)
 //   sev:msg:<team>:<channel>:<ts>          one message of a followed channel (24 h)
 //   sev:session:<device>                   the open incident session
+//   sev:once:<device>:<key>                one confirm card's write, claimed once (@headsup/server/once)
 //   sev:log:<session>:<at>-<n>             the wearer's own posts and status changes
 //   sev:skip:<session>:<card>              a card the wearer skipped
-//   sev:posted:<device>:<key>              an idempotency key: this post already happened
 //   sev:user:<team>:<user>                 a Slack display name (1 h)
 //   sev:settings:<device>                  phone page settings
 import type { Store } from '@headsup/server/store'
 import type { LogEntry, Session } from '../shared/incident'
 import { MESSAGE_TTL_MS, type StoredMessage } from '../shared/messages'
 import { defaultSettings } from '../shared/settings'
-import type { ResolveResult, Settings } from '../shared/types'
+import type { Settings } from '../shared/types'
 
 export const FOLLOW_TTL_MS = 24 * 60 * 60_000
 export const NAME_TTL_MS = 60 * 60_000
-export const POSTED_TTL_MS = 24 * 60 * 60_000
 
 export const keys = {
   followPrefix: (team: string, channel: string) => `sev:follow:${team}:${channel}:`,
@@ -28,8 +27,6 @@ export const keys = {
   logPrefix: (session: string) => `sev:log:${session}:`,
   skipPrefix: (session: string) => `sev:skip:${session}:`,
   skip: (session: string, card: string) => `sev:skip:${session}:${card}`,
-  postedPrefix: (device: string) => `sev:posted:${device}:`,
-  posted: (device: string, key: string) => `sev:posted:${device}:${key}`,
   user: (team: string, user: string) => `sev:user:${team}:${user}`,
   settings: (device: string) => `sev:settings:${device}`,
 } as const
@@ -38,14 +35,6 @@ export interface Follow {
   readonly deviceId: string
   readonly sessionId: string
   readonly expiresAt: number
-}
-
-export interface Posted {
-  readonly ts: string
-  readonly at: number
-  readonly expiresAt: number
-  /** A resolve answers the same result again. */
-  readonly result?: ResolveResult
 }
 
 export function createRecords(store: Store, now: () => number) {
@@ -95,12 +84,6 @@ export function createRecords(store: Store, now: () => number) {
       const prefix = keys.skipPrefix(sessionId)
       return new Set((await store.list(prefix)).map((r) => r.key.slice(prefix.length)))
     },
-
-    async posted(device: string, key: string): Promise<Posted | null> {
-      const p = await store.get<Posted>(keys.posted(device, key))
-      return p && p.expiresAt > now() ? p : null
-    },
-    markPosted: (device: string, key: string, ts: string, result?: ResolveResult) => store.set(keys.posted(device, key), { ts, at: now(), expiresAt: now() + POSTED_TTL_MS, ...(result ? { result } : {}) } satisfies Posted),
 
     async cachedName(team: string, user: string): Promise<string | null> {
       const hit = await store.get<{ name: string; at: number }>(keys.user(team, user))

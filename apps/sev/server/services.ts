@@ -13,6 +13,8 @@ export type Env = Readonly<Record<string, string | undefined>>
 
 export interface Services {
   readonly fetch: Fetch
+  /** The raw store, for atomic once-per-tap writes. */
+  readonly store: Store
   readonly records: Records
   readonly publicUrl: string | null
   readonly signingSecret: string | null
@@ -41,6 +43,7 @@ export function createServices(env: Env, store: Store, now: () => number, fetche
   const slackProblem = !slackId || !slackSecret ? 'Server has no SLACK_CLIENT_ID or SLACK_CLIENT_SECRET' : !publicUrl ? 'Server has no PUBLIC_URL' : !sealer ? (seal.problem ?? 'SEV_TOKEN_KEY is missing') : null
   return {
     fetch: fetcher,
+    store,
     records: createRecords(store, now),
     publicUrl,
     signingSecret: value(env, 'SLACK_SIGNING_SECRET'),

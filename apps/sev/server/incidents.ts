@@ -1,6 +1,7 @@
 // What a device can do with its incident session: pick a channel, see the one card that needs
 // it, post (always as the wearer, only after a confirm on the lens), change status or cadence,
 // speak, react, resolve with a postmortem draft and a review slot, and delete everything.
+import { once } from '@headsup/server/once'
 import { randomToken } from '@headsup/server/pairing'
 import { NOTHING_HEARD } from '@headsup/server/openrouter'
 import { followNotice } from '../shared/defaults'
@@ -173,17 +174,25 @@ function checkPost(request: Partial<PostRequest>): PostRequest {
   return { cardId: typeof request.cardId === 'string' ? request.cardId.slice(0, 40) : '', kind: request.kind, text, threadTs: request.kind === 'reply' ? request.threadTs! : null, status: request.status ?? null, idempotencyKey: request.idempotencyKey }
 }
 
-/** Posts as the wearer. The same idempotency key twice posts once and answers the same ts. */
+/** The once-key of a confirm card: claimed atomically, so two taps (or two instances) post once. */
+export const onceKey = (deviceId: string, idempotencyKey: string) => `sev:once:${deviceId}:${idempotencyKey}`
+/** Resolving writes a doc, an event and a Slack message; a second tap waits this long for the first one's result. */
+export const RESOLVE_WAIT_MS = 45_000
+
+/** Posts as the wearer. The same idempotency key twice, even at the same moment, posts once and answers the same ts. */
 export async function post(ctx: Ctx, raw: Partial<PostRequest>): Promise<PostResult> {
   const request = checkPost(raw)
+  const result = await once(ctx.services.store, onceKey(ctx.deviceId, request.idempotencyKey), () => postNow(ctx, request))
+  if (result.kind === 'busy') throw new Refusal('Still posting your first tap; look in Slack in a moment', 409)
+  return { ...result.value, duplicate: result.kind === 'replay' }
+}
+
+async function postNow(ctx: Ctx, request: PostRequest): Promise<PostResult> {
   const { records } = ctx.services
-  const done = await records.posted(ctx.deviceId, request.idempotencyKey)
-  if (done) return { ok: true, ts: done.ts, at: done.at, duplicate: true }
   const session = await openSession(ctx)
   const { api } = await slackFor(ctx)
   const status: Status = request.kind === 'update' && request.status && request.status !== 'resolved' ? request.status : session.status
   const { ts } = await guarded(ctx, () => api.postMessage(session.channelId, escapeSlack(request.text), request.threadTs))
-  await records.markPosted(ctx.deviceId, request.idempotencyKey, ts)
   // Our own message, stored at once: the card it answers goes away before the event arrives.
   await records.putMessage(session.teamId, session.channelId, { ts, user: session.userId, text: request.text.slice(0, 500), threadTs: request.threadTs, parentUser: null, expiresAt: records.messageExpiry() })
   if (request.kind === 'update') {
@@ -273,9 +282,13 @@ async function channelLines(ctx: Ctx, session: Session, settings: Settings): Pro
 export async function resolve(ctx: Ctx, request: Partial<ResolveRequest>): Promise<ResolveResult> {
   const key = typeof request.idempotencyKey === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(request.idempotencyKey) ? request.idempotencyKey : null
   if (!key) throw new Refusal('Missing idempotency key', 400)
+  const result = await once(ctx.services.store, onceKey(ctx.deviceId, key), () => resolveNow(ctx, request), { waitMs: RESOLVE_WAIT_MS })
+  if (result.kind === 'busy') throw new Refusal('Still resolving your first tap', 409)
+  return result.value
+}
+
+async function resolveNow(ctx: Ctx, request: Partial<ResolveRequest>): Promise<ResolveResult> {
   const { records, google, fetch } = ctx.services
-  const done = await records.posted(ctx.deviceId, key)
-  if (done?.result) return done.result
   const session = await openSession(ctx)
   const { api } = await slackFor(ctx)
   const settings = await records.settings(ctx.deviceId)
@@ -322,7 +335,6 @@ export async function resolve(ctx: Ctx, request: Partial<ResolveRequest>): Promi
     problems.push(error instanceof ServiceError ? `Not posted: ${error.message}` : 'Not posted in Slack')
   }
   const result: ResolveResult = { ok: true, duration, docUrl, review, posted, problems }
-  await records.markPosted(ctx.deviceId, key, '', result)
   await endSession(ctx, session)
   ctx.log(`resolved after ${duration}: doc ${docUrl ? 'made' : 'none'}, review ${review ? 'made' : 'none'}, ${problems.length} problem(s)`)
   return result
@@ -368,7 +380,7 @@ export async function deleteData(ctx: Ctx): Promise<void> {
   await ctx.services.slack?.disconnect(ctx.deviceId).catch(() => undefined)
   await ctx.services.google?.disconnect(ctx.deviceId).catch(() => undefined)
   await records.deleteByPrefix(`sev:settings:${ctx.deviceId}`)
-  await records.deleteByPrefix(`sev:posted:${ctx.deviceId}:`)
+  await records.deleteByPrefix(`sev:once:${ctx.deviceId}:`)
   ctx.log('a device deleted its data')
 }
 

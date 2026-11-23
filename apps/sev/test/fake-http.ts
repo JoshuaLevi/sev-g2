@@ -9,7 +9,9 @@ export interface Recorded {
   readonly body: string
 }
 
-type Answer = Response | { status?: number; json?: unknown; bytes?: Uint8Array } | ((call: Recorded) => Response | { status?: number; json?: unknown; bytes?: Uint8Array })
+type Plain = Response | { status?: number; json?: unknown; bytes?: Uint8Array }
+/** An answer, or a function that makes one (it may take time, to test calls that overlap). */
+type Answer = Plain | ((call: Recorded) => Plain | Promise<Plain>)
 
 export interface FakeHttp {
   readonly fetch: Fetch
@@ -39,7 +41,7 @@ export function fakeHttp(): FakeHttp {
       // Last registered route wins, so a test can override a default.
       const route = [...routes].reverse().find((r) => (typeof r.match === 'string' ? input.includes(r.match) : r.match.test(input)))
       if (!route) return new Response(JSON.stringify({ error: 'no fake for this url' }), { status: 599 })
-      const answer = typeof route.answer === 'function' ? route.answer(call) : route.answer
+      const answer = typeof route.answer === 'function' ? await route.answer(call) : route.answer
       return toResponse(answer)
     },
     on(match, answer) {

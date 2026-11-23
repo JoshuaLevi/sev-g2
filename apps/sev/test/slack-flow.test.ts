@@ -130,6 +130,35 @@ describe('the incident loop', () => {
     expect(after.card?.id).not.toBe(`msg:${qts}`)
   })
 
+  it('two taps at the same moment with one key post once (an atomic claim, not read-then-write)', async () => {
+    const s = await following()
+    await s.follow()
+    // Slack takes a moment, so both taps are inside the server before either post is done.
+    s.http.on('chat.postMessage', async () => {
+      await new Promise((done) => setTimeout(done, 30))
+      return slackOk({ channel: CHANNEL, ts: slackTs(s.clock.now, 777) })
+    })
+    const body = { cardId: 'update', kind: 'update', text: 'No change, still investigating', threadTs: null, status: null, idempotencyKey: idem(9) }
+    const [a, b] = await Promise.all([s.post('/api/me/post', body), s.post('/api/me/post', body)])
+    const results = (await Promise.all([a.json(), b.json()])) as Array<{ ts: string; duplicate: boolean }>
+    expect(s.http.to('chat.postMessage')).toHaveLength(1)
+    expect(results.map((r) => r.duplicate).sort()).toEqual([false, true])
+    expect(results[0]!.ts).toBe(results[1]!.ts)
+  })
+
+  it('two resolve taps at the same moment resolve once', async () => {
+    const s = await following()
+    await s.follow()
+    s.http.on('chat.postMessage', async (call) => {
+      await new Promise((done) => setTimeout(done, 30))
+      return slackOk({ channel: CHANNEL, ts: slackTs(s.clock.now, 778), message: { text: new URLSearchParams(call.body).get('text') } })
+    })
+    const body = { createDoc: false, createReview: false, idempotencyKey: idem(10) }
+    const [a, b] = await Promise.all([s.post('/api/me/resolve', body), s.post('/api/me/resolve', body)])
+    expect([a.status, b.status]).toEqual([200, 200])
+    expect(s.http.to('chat.postMessage').filter((c) => form(c).text?.startsWith('*Resolved*'))).toHaveLength(1)
+  })
+
   it('an update posts top-level, moves the status and restarts the timer', async () => {
     const s = await following()
     await s.follow()
@@ -161,7 +190,11 @@ describe('the incident loop', () => {
     expect(r.status).toBe(429)
     expect(r.headers.get('retry-after')).toBe('3')
     expect(await r.json()).toMatchObject({ error: 'Slack said ratelimited', code: 'ratelimited' })
-    expect(await s.store.get(`sev:posted:${s.device}:${idem(4)}`)).toBeNull()
+    // Nothing was posted, so the same key may try again, and then it posts once.
+    s.http.on('chat.postMessage', () => slackOk({ channel: CHANNEL, ts: slackTs(s.clock.now, 901) }))
+    const retry = await s.post('/api/me/post', { cardId: 'update', kind: 'update', text: 'x', threadTs: null, status: null, idempotencyKey: idem(4) })
+    expect(retry.status).toBe(200)
+    expect(((await retry.json()) as { duplicate: boolean }).duplicate).toBe(false)
   })
 
   it('a revoked token marks Slack so every screen says connect again', async () => {
