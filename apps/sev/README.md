@@ -67,6 +67,13 @@ You open Sev when you are paged; it doesn't page you. Even Hub apps run only in 
 
 Each interruption is a two-second glance and one tap, or one sentence you were going to say on the call anyway.
 
+## Who it's for, and the path to launch
+
+- **Who**: incident commanders and on-call engineers whose team runs incidents in plain Slack, with or without incident.io or Rootly next to it.
+- **Why not the phone**: during an incident your screen is shared on the call or your laptop is in your bag, and Slack on a phone is the whole channel, not the one thing that needs you.
+- **Path**: now, the Even Hub beta with one Slack app per workspace; next, a Slack App Directory listing that reads through an invited bot, so Sev only sees the channels you invite it to; then PagerDuty and Opsgenie, once Even Hub can bring an app to the front when a page arrives.
+- **Why it can ship**: Slack's API terms are met as they stand (no training on Slack data, no bulk export, the least data kept, installed by the workspace), the scopes are narrow, every post is confirmed, and an incident's data is deleted when you resolve it.
+
 ## What is on the lens
 
 | Page | What it shows | Input |
