@@ -11,6 +11,29 @@ Folder `apps/sev`, package id `ai.forgewise.sev`, made by Forgewise. Heads Up ha
 - **Track 1, Messaging & News: Slack** (main track). Sev reads the incident channel you follow through the Slack Events API and posts your updates and replies with your own user token.
 - **Track 4, AI Assistants & Work: Claude, Google Drive, Google Calendar.** Claude (via OpenRouter) formats a spoken update and writes the postmortem summary; the draft goes to Drive; the review slot goes to Calendar.
 
+## For judges
+
+| Criterion (weight) | Where to look |
+| --- | --- |
+| Usefulness on G2 (30%) | [The moment](#the-moment): on call away from the desk, on the call, while sharing your screen. [Which card comes first](#which-card-comes-first): one thing at a time, by fixed rules. The cadence ring on the calm and quiet pages answers "do I owe an update?" at a glance. |
+| Read and write (25%) | Read: Slack Events API to the card (`server/slack/events.ts`, `shared/rules.ts`). Write: your reply or update posted as you with `chat.postMessage` after the confirm (`server/incidents.ts`); at resolve a Google Doc in Drive and an event in Calendar (`server/google/`). Claude via OpenRouter turns one spoken sentence into the team template (`server/claude/format.ts`). |
+| Technical execution (20%) | `npm test` in `apps/sev`: 120 tests (Slack signatures with Slack's own test vector, events in Slack's documented payloads, two taps at once post once, the eval set, every lens page against the display limits). `npm run verify:sim` walks a whole incident in the simulator. [Measured](#measured): the live numbers and how they were taken. |
+| UX for display and voice (15%) | [What is on the lens](#what-is-on-the-lens): one card, the default under it, a 128 px ring that empties over the update cadence, brightness for hierarchy, a 15 s quiet page. Voice: one sentence, `Heard: ...`, then Claude's draft on the confirm card; silence says `Didn't catch that`. |
+| Business potential and safety (10%) | [Safety and privacy](#safety-and-privacy): every post confirmed with destination and "as <name>", taps ignored for 700 ms after a confirm card appears, only your own words to Claude unless a Slack workspace admin (checked with Slack) allows channel text, data deleted at resolve, never touches your systems. For on-call rotations on plain Slack, next to incident.io or Rootly or without them. |
+
+## Measured
+
+Only numbers we measured; each row names its method and script.
+
+| What | Method | Runs | p50 | p95 | Cost |
+| --- | --- | --- | --- | --- | --- |
+| A spoken update formatted by Claude (Opus 5.5 via OpenRouter) | `npm run eval:claude`: 17 spoken updates, graded on status, next update time, words kept and nothing invented; output in `docs/measured/claude-eval.json` | 17 of 17 pass | 1.97 s | 2.51 s | about $0.005 per update (one call measured with OpenRouter's usage accounting: 925 prompt and 48 output tokens) |
+| Slack mention to card on the lens | `npm run measure:slack`: 10-20 mentions from a second Slack account, the card polled at the lens's own rhythm | not run yet: needs the live workspace | | | free |
+| Post tap to reply in Slack | the same runs | not run yet | | | free |
+| A double tap posts once | the same runs send every Post twice with one key; a unit test reproduces two taps at once | unit test passes; live not run yet | | | |
+
+The lens waits at most 6 s for Claude, then offers your words as spoken. An earlier eval run scored 16 of 17 on "about twenty minutes": the prompt now says an ETA is not a next-update time.
+
 ## The moment
 
 You open Sev when you are paged; it doesn't page you. Even Hub apps run only in the foreground and get no alerts while closed, so PagerDuty, your phone or a colleague tells you first. Then you say "open Sev", tap the incident channel and lock the phone. From then on the lens shows only the one thing that needs you.
@@ -30,11 +53,11 @@ Each interruption is a two-second glance and one tap, or one sentence you were g
 | Not connected | `Sev · not connected`, `Open the phone page, code K7M2QX` | tap checks again |
 | Pick | `Follow which incident?` and your `inc-` channels, newest first | ring or swipe moves, tap follows |
 | Notice | `-> #inc-edge-feed · as Joshua` and the one-line notice for the channel | `Post notice / No notice / Cancel` |
-| Calm | `#inc-edge-feed · Investigating · 23m`, `Next update 14:45 (in 4m)`, `Nothing needs you` | tap: post an update; menu: more |
-| Quiet | after 15 s without input: one corner value `INC 23m · upd 4m` | any input shows everything |
+| Calm | `#inc-edge-feed · Investigating · 23m`, `Next update 14:45 (in 4m)`, `Nothing needs you`, and a 128 px cadence ring: the lit arc empties over the cadence with the minutes left in the middle; when the update is due it turns into a disc with `0`, then a lit `LATE` disc | tap: post an update; menu: more |
+| Quiet | after 15 s without input: `INC 23m` in the corner beside a 56 px cadence ring | any input shows everything |
 | Card | `Maya (Support) asks:`, `Customers asking, ETA?`, her initials tile, `▶ Still investigating. Next update 14:45.` | swipe: `On it, back in 10 min`, `Speak a reply`, `Skip`; tap chooses |
 | Update due | `Update due · last one 15m ago`, `▶ No change, still investigating. Next 15:00` | swipe: Speak, Identified, Mitigated, Monitoring, Resolved, Later (5 min) |
-| Confirm | `-> #inc-edge-feed · thread Maya · as Joshua`, the exact words, `▶ Post   Cancel` | before every post, no exceptions |
+| Confirm | `-> #inc-edge-feed · thread Maya · as Joshua`, the exact words, `▶ Post   Cancel` | before every post, no exceptions; only a tap confirms, and not in the first 700 ms |
 | Speak | `Listening... tap to stop (15 s)`, then `Heard: ...`, then the Claude draft on the confirm card | tap or 15 s stops; silence says `Didn't catch that` |
 | Resolve | `Resolve #inc-edge-feed? 48m`, `Postmortem draft -> your Google Drive`, `Review -> your Calendar` | `Create both / Only resolve / Cancel` |
 | Resolved | `Doc + review posted in the channel`, `Review <day> 10:30 on your calendar`, `This incident's data is deleted` | tap: the next incident |
@@ -125,14 +148,14 @@ Why this shape: the Events API answers inside Slack's 3 seconds because the webh
 **Sev never touches your systems.** No rollback, deploy, scaling, runbook or paging action exists in the code. Sev communicates; you fix things at the keyboard.
 
 **Writes**
-- Nothing is ever posted automatically. Every post shows the channel, the thread and "as <your name>" first, then waits for a tap on `Post`.
-- An idempotency key per confirm card: a double tap or a retry never posts twice.
+- Nothing is ever posted automatically. Every post shows the channel, the thread and "as <your name>" first, then waits for a tap on `Post`. Only a tap confirms, never your voice, and a confirm card ignores taps for its first 700 ms, so a tap meant for the page before never posts.
+- An idempotency key per confirm card, claimed atomically on the server: a double tap, two taps at once or a retry never posts twice.
 - The :eyes: reaction is the only other write, and only from the menu.
 - A one-line notice (on by default, a phone page switch) tells your colleagues that messages that mention you or ask a question show on your glasses, and that every reply is confirmed.
 
 **What goes to Claude, and why**
 - By default only your own words: the sentence you spoke (to format it) and your own posted updates and status changes (for the postmortem summary). The current status goes along so Claude keeps it unless your words change it.
-- Channel messages from other people never go to Claude, unless a workspace admin switches on "allow incident-channel text in the postmortem draft" on the phone page (off by default, explained there).
+- Channel messages from other people never go to Claude, unless a workspace admin switches on "allow incident-channel text in the postmortem draft" on the phone page (off by default, explained there). The server asks Slack (`users.info`) whether you are a workspace admin or owner before the switch may go on, and while it is on, following a channel always posts the notice, which says so first.
 - Claude is told never to add a fact, number, name, cause, time or promise you did not say, and never to guess a root cause. Sev checks the answer: a number in the draft that you did not say makes the lens show your words as spoken instead, with `Claude added a number you did not say · post as spoken?`.
 - Requests go through OpenRouter with `provider.data_collection: deny` (only providers that neither keep nor train on prompts). Anthropic's commercial terms say it does not train on customer content.
 
