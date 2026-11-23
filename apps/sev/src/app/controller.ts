@@ -383,7 +383,11 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
 
   function onCard(card: CardView, g: Gesture): void {
     const options = cardOptions(card)
-    if (g.type === 'swipe') option = (option + (g.dir === 'down' ? 1 : options.length - 1)) % options.length
+    if (g.type === 'swipe') {
+      option = (option + (g.dir === 'down' ? 1 : options.length - 1)) % options.length
+      // The simulator check navigates by this marker.
+      log.info(`option=${options[option]?.kind ?? 'none'}`)
+    }
     if (g.type !== 'tap') return
     const o = options[option]
     if (!o) return
@@ -395,7 +399,10 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
   function onUpdate(g: Gesture): void {
     const options = updateChoices()
     if (options.length === 0) return
-    if (g.type === 'swipe') option = (option + (g.dir === 'down' ? 1 : options.length - 1)) % options.length
+    if (g.type === 'swipe') {
+      option = (option + (g.dir === 'down' ? 1 : options.length - 1)) % options.length
+      log.info(`option=${options[option]?.kind ?? 'none'}`)
+    }
     if (g.type !== 'tap') return
     const o = options[option]!
     if (o.kind === 'post') confirmFrom({ kind: 'update', text: o.text, threadTs: null, cardId: 'update', status: o.status, dest: destination(null), note: o.status === session()?.status ? 'A tap default · no AI' : `Moves the status to ${o.label.split(':')[0]}` })

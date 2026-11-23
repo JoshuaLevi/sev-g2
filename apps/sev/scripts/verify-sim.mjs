@@ -59,12 +59,16 @@ async function main() {
     if (action) await sim.input(action)
     await sim.waitForMarker(`screen=${screen}`, timeoutMs, from)
   }
-  /** Swipes that move the choice on the same page (no new page marker). */
-  const swipe = async (times) => {
-    for (let i = 0; i < times; i += 1) {
+  /** Swipes down until the controller logs option=<kind> (a swipe the simulator drops is simply repeated). */
+  const swipeTo = async (kind, max = 10) => {
+    for (let i = 0; i < max; i += 1) {
+      const from = sim.mark()
       await sim.input('down')
-      await sleep(450)
+      const hit = await sim.waitForMarker('option=', 2000, from).catch(() => null)
+      if (hit && hit.message.includes(`option=${kind}`)) return
+      await sleep(300)
     }
+    throw new Error(`no option=${kind} after ${max} swipes`)
   }
 
   if (QUERY.includes('demo=1')) {
@@ -84,7 +88,7 @@ async function main() {
     // The made-up update falls due 30 s after the session opened.
     await step(null, 'update ', 45_000)
     await shot('07-update-due')
-    await swipe(1)
+    await swipeTo('speak')
     await shot('08-speak-option', 300)
     await step('click', 'listen ')
     await shot('09-listening', 300)
@@ -96,9 +100,9 @@ async function main() {
     await step(null, 'calm ', 15_000)
     await step(null, 'quiet ', 30_000)
     await shot('12-quiet')
-    // Tap opens the update card; four swipes reach "Resolved: close the incident".
+    // Tap opens the update card; swipes reach "Resolved: close the incident".
     await step('click', 'update ')
-    await swipe(4)
+    await swipeTo('resolve')
     await shot('13-resolve-option', 300)
     await step('click', 'resolve ')
     await shot('14-resolve-confirm')
