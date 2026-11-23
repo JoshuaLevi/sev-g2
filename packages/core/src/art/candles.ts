@@ -1,9 +1,9 @@
 // A candle chart for the lens, shared by Margin and Tilt. Flat bodies of 7 px and wicks of 3 px:
 // hairlines vanish on the waveguide (raster.ts). Rising candles are MID and falling ones DIM, so
 // LIT stays free for the level that matters (a stop). Levels are dashed lines of 3 px. A pinned
-// level is always in view: within `maxSpan` of the newest close it widens the price range, further
-// away it sits on the edge with a 3 px arrow pointing past it, and the candles keep clear of that
-// edge. A gauge in the right gutter shows the distance from the newest close to a price. No text:
+// level is always in view: when it is near (within `maxSpan` of the newest close, and close enough
+// that the candles keep `minCandleShare` of the height) it widens the price range; otherwise it
+// sits on the edge with a 3 px arrow pointing past it, and the candles keep clear of that edge. A gauge in the right gutter shows the distance from the newest close to a price. No text:
 // numbers belong in text containers. Pure: same input, same pixels, so an image key can stand for it.
 import { createRaster, fillRect, segment, type Raster } from '../glasses/raster'
 import { DIM, MID } from './shapes'
@@ -44,8 +44,10 @@ export const CANDLE_LAYOUT = {
   edge: 14,
   line: 3,
   dash: 6,
-  /** Levels within this share of the newest close widen the range. */
+  /** Levels within this share of the newest close may widen the range. */
   maxSpan: 0.1,
+  /** The candles keep at least this share of the height: a level that would squash them more goes to the edge. */
+  minCandleShare: 1 / 3,
 } as const
 
 /** Price -> row inside [top, bottom] (defaults: the padded chart height). */
@@ -76,11 +78,16 @@ export function drawCandles(width: number, height: number, chart: CandleChart): 
   const L = CANDLE_LAYOUT
   const plotW = width - L.gutter
   const last = candles[candles.length - 1]!.close
-  const near = (price: number): boolean => Number.isFinite(price) && price > 0 && Math.abs(price - last) / last <= L.maxSpan
+  const candleLo = Math.min(...candles.map((c) => c.low))
+  const candleHi = Math.max(...candles.map((c) => c.high))
+  // The widest range that still leaves the candles a readable share of the height.
+  const widest = Math.max(candleHi - candleLo, last * 0.002) / L.minCandleShare
+  const near = (price: number): boolean =>
+    Number.isFinite(price) && price > 0 && Math.abs(price - last) / last <= L.maxSpan && price >= candleHi - widest && price <= candleLo + widest
   const levels = (chart.levels ?? []).filter((l) => l.pin || near(l.price))
 
-  let lo = Math.min(...candles.map((c) => c.low))
-  let hi = Math.max(...candles.map((c) => c.high))
+  let lo = candleLo
+  let hi = candleHi
   for (const l of levels) {
     if (!near(l.price)) continue
     lo = Math.min(lo, l.price)

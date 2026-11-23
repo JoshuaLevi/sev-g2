@@ -79,6 +79,20 @@ describe('candle chart', () => {
     expect(above[1]).toBe(pad)
   })
 
+  it('candles keep a third of the height: a stop that would squash them more sits on the edge with the arrow', () => {
+    // Testnet-like: 20 candles within 4 USDT around 1,724, a stop 4.3 % below.
+    const flat: Candle[] = Array.from({ length: 20 }, (_, i) => ({ open: 1_723 + (i % 3), close: 1_724 + (i % 2), high: 1_726, low: 1_722 }))
+    const r = drawCandles(W, H, { candles: flat, levels: [{ price: 1_650, value: LIT, pin: true }], gauge: { to: 1_650, value: MID } })
+    const rows = rowsWith(r, LIT, 40)
+    expect(rows[1]!).toBe(H - pad)
+    expect(count(r, LIT, plotW - 30, plotW, 0, rows[0]!)).toBeGreaterThan(15)
+    // The candles span at least a third of the plot, so they stay readable.
+    const candleRows = Array.from({ length: H }, (_, y) => y).filter((y) => count(r, MID, 0, plotW, y, y + 1) + count(r, DIM, 0, plotW, y, y + 1) > 0)
+    expect(candleRows.at(-1)! - candleRows[0]! + 1).toBeGreaterThanOrEqual(Math.floor((H - 2 * pad - CANDLE_LAYOUT.edge) / 3))
+    // The gauge still runs from the price to the edge where the stop sits.
+    expect(count(r, MID, plotW, W, H - pad - 4, H - pad - 3)).toBe(CANDLE_LAYOUT.gaugeWidth)
+  })
+
   it('draws an unpinned level (the entry) only when it is within 10 %', () => {
     const within = drawCandles(W, H, { candles: series(), levels: [{ price: 1_710, value: DIM }] })
     expect(rowsWith(within, DIM, 40)).toHaveLength(3)
