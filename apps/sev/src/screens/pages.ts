@@ -2,12 +2,13 @@
 // what is on it. Brightness carries the hierarchy: 4 the one thing, 3 detail, 2 context, 1 hints.
 // Pages that change in place (the card's option, the countdown, the confirm choice) keep their
 // containers, so the renderer upgrades text instead of rebuilding.
+import { ringKey } from '@headsup/core/art/ring'
 import { initialsKey } from '@headsup/core/glasses/photo'
 import { image, ROWS } from '@headsup/core/screens/layout'
 import type { ContainerSpec, ListSpec, MenuItemSpec, ScreenSpec } from '@headsup/core/screens/spec'
 import { APP_NAME } from '../../shared/brand'
 import { dueWords, elapsed, STATUS_LABEL, type Session } from '../../shared/incident'
-import { ago, clock, dayLabel } from '../../shared/time'
+import { ago, clock, dayLabel, MINUTE } from '../../shared/time'
 import type { ChannelRow, ResolveResult } from '../../shared/types'
 import { alignRight, box, charsFor, choiceRow, demoLabel, dots, fitBytes, fitLines, lensText, page, rows } from './kit'
 
@@ -92,6 +93,26 @@ export function headerText(h: Header, demo: boolean): string {
   return demoLabel(`#${chan(h.session.channelName)} · ${elapsed(h.session.startedAt, h.now)}${due}`, demo)
 }
 
+/**
+ * The update cadence as a ring: the lit arc empties over the cadence, the whole minutes left in
+ * the middle; a mid disc with 0 in the first minute the update is due, then a lit LATE disc.
+ * The key changes only with the minute and the state, so the lens gets at most one image a minute.
+ */
+export function cadenceRingKey(h: Header, size: number): string {
+  if (h.due === null) return ringKey({ size, fraction: 0, label: '', state: 'counting' })
+  const left = h.due - h.now
+  if (left > 0) {
+    const minutes = Math.ceil(left / MINUTE)
+    return ringKey({ size, fraction: Math.min(1, minutes / h.session.cadenceMin), label: String(minutes), state: 'counting' })
+  }
+  if (left > -MINUTE) return ringKey({ size, fraction: 0, label: '0', state: 'due' })
+  return ringKey({ size, fraction: 0, label: '', state: 'late' })
+}
+
+/** The calm page's ring: 128 px at (440,41); rows 1-3 stop at 432 px and row 4 stays empty beside it. */
+export const CALM_RING = { x: 440, y: R[1], size: 128 } as const
+const BESIDE_RING = 432
+
 /** S3 full: nothing needs you. */
 export function calmPage(h: Header, tz: string | undefined, fresh: string, demo: boolean): ScreenSpec {
   const next = h.due === null ? 'No update due' : `Next update ${clock(h.due, tz)} (${dueWords(h.due, h.now)})`
@@ -99,23 +120,27 @@ export function calmPage(h: Header, tz: string | undefined, fresh: string, demo:
     'calm',
     [
       line(1, 'head', R[0], demoLabel(`#${chan(h.session.channelName)} · ${STATUS_LABEL[h.session.status]} · ${elapsed(h.session.startedAt, h.now)}`, demo), 3),
-      line(2, 'next', R[1], next, 3),
-      line(3, 'state', R[2], 'Nothing needs you', 4),
-      line(4, 'fresh', R[3], fresh, 2),
-      line(5, 'hint', R[6], 'Tap: post update · Menu: more', 1),
+      image(2, 'ring', CALM_RING.x, CALM_RING.y, CALM_RING.size, CALM_RING.size, cadenceRingKey(h, CALM_RING.size)),
+      line(3, 'next', R[1], next, 3, BESIDE_RING),
+      line(4, 'state', R[2], 'Nothing needs you', 4, BESIDE_RING),
+      line(5, 'fresh', R[3], fresh, 2, BESIDE_RING),
+      line(6, 'hint', R[6], 'Tap: post update · Menu: more', 1),
     ],
     SESSION_MENU,
   )
 }
 
-/** S3 quiet: after 15 s without input, one small value in the top right corner. */
-export const CORNER = { x: W - 230, width: 230 } as const
+/** S3 quiet: after 15 s without input, a 56 px ring in the top right corner and the incident's age beside it. */
+export const QUIET_RING = { x: 520, y: 0, size: 56 } as const
+export const CORNER = { x: 290, width: 222 } as const
 
 export function quietPage(h: Header, demo: boolean): ScreenSpec {
-  const upd = h.due === null ? '' : ` · upd ${dueWords(h.due, h.now).replace('in ', '').replace('due now', 'now')}`
-  const value = `INC ${elapsed(h.session.startedAt, h.now)}${upd}`
-  const containers: ContainerSpec[] = [box(1, 'corner', CORNER.x, R[0], CORNER.width, LINE, alignRight(value, CORNER.width), 2)]
-  if (demo) containers.push(box(2, 'demo', 0, R[6], 120, LINE, 'DEMO', 1))
+  const value = `INC ${elapsed(h.session.startedAt, h.now)}`
+  const containers: ContainerSpec[] = [
+    box(1, 'corner', CORNER.x, R[0], CORNER.width, LINE, alignRight(value, CORNER.width), 2),
+    image(2, 'ring', QUIET_RING.x, QUIET_RING.y, QUIET_RING.size, QUIET_RING.size, cadenceRingKey(h, QUIET_RING.size)),
+  ]
+  if (demo) containers.push(box(3, 'demo', 0, R[6], 120, LINE, 'DEMO', 1))
   return page('quiet', containers, SESSION_MENU)
 }
 

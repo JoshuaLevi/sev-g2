@@ -2,6 +2,7 @@
 // exit dialog and text pacing (one text change per second; answers to input go at once); this
 // file picks the backend (the Sev server, or DEMO with ?demo=1), builds the lens controller
 // and mounts the phone page in the same WebView.
+import { withRingImages } from '@headsup/core/art/ring'
 import { startShell } from '@headsup/core/app/shell'
 import { sleepNative, startNativeInterval } from '@headsup/core/app/timers'
 import type { KeyValueStore } from '@headsup/core/app/storage'
@@ -88,6 +89,7 @@ else
       if (!demoBackend) mountPhone(backend)
       // Wait briefly for the first answer so the first page is the real one, not a loading page.
       await Promise.race([controller.boot(), sleepNative(2500)])
-      return controller
+      // The cadence ring is drawn on demand from its key (at most one new image a minute).
+      return { ...controller, screen: (now: number) => withRingImages(ctx.images, controller.screen(now)) }
     },
   })

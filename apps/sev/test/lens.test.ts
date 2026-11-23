@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { validateSpec } from '@headsup/core/screens/limits'
 import type { ScreenSpec, TextSpec } from '@headsup/core/screens/spec'
 import type { Session } from '../shared/incident'
-import { calmPage, cardPage, channelRowText, confirmPage, donePage, heardPage, listenPage, messagePage, noChannelsPage, noticePage, pickPage, quietPage, resolvedPage, resolvePage, SESSION_MENU, setupPage, TILE, updatePage, type Header } from '../src/screens/pages'
+import { cadenceRingKey, calmPage, cardPage, channelRowText, confirmPage, donePage, heardPage, listenPage, messagePage, noChannelsPage, noticePage, pickPage, quietPage, resolvedPage, resolvePage, SESSION_MENU, setupPage, TILE, updatePage, type Header } from '../src/screens/pages'
 import { charsFor, textWidth } from '../src/screens/kit'
 import { followNotice } from '../shared/defaults'
 
@@ -85,11 +85,37 @@ describe('lens pages', () => {
     expect(byName.choice).toBe('▶ Post       Cancel')
   })
 
-  it('the quiet page is one small corner value', () => {
+  it('the quiet page is one small corner value beside a 56 px cadence ring', () => {
     const page = quietPage(h, false)
     expect(texts(page)).toHaveLength(1)
-    expect(texts(page)[0]!.content.trim()).toBe('INC 23m · upd 4m')
-    expect(texts(page)[0]!.brightness).toBe(2)
+    expect(texts(page)[0]!).toMatchObject({ x: 290, width: 222, brightness: 2 })
+    expect(texts(page)[0]!.content.trim()).toBe('INC 23m')
+    expect(page.containers.find((c) => c.kind === 'image')).toMatchObject({ x: 520, y: 0, width: 56, height: 56, imageKey: 'ring-56-counting-267-4' })
+  })
+
+  it('the calm page has a 128 px cadence ring at (440,41); rows 1-3 make room, row 4 stays empty', () => {
+    const page = calmPage(h, 'Europe/Amsterdam', 'Slack: last message 2 min ago', false)
+    const ring = page.containers.find((c) => c.kind === 'image')!
+    expect(ring).toMatchObject({ x: 440, y: 41, width: 128, height: 128, imageKey: 'ring-128-counting-267-4' })
+    for (const t of texts(page).filter((t) => t.y >= 41 && t.y < 169)) expect(t.width, t.name).toBeLessThanOrEqual(432)
+    expect(texts(page).some((t) => t.y === 164)).toBe(false)
+  })
+
+  it('the ring key follows whole minutes and the state: counting, due in the first minute, then late', () => {
+    const MIN = 60_000
+    const due = T0 + 4 * MIN
+    const key = (now: number) => cadenceRingKey({ session, due, now }, 128)
+    expect(key(due - 4 * MIN)).toBe('ring-128-counting-267-4')
+    expect(key(due - 4 * MIN + 30_000)).toBe('ring-128-counting-267-4')
+    expect(key(due - 3 * MIN + 1)).toBe('ring-128-counting-200-3')
+    expect(key(due - 20_000)).toBe('ring-128-counting-67-1')
+    expect(key(due)).toBe('ring-128-due-0-0')
+    expect(key(due + 59_000)).toBe('ring-128-due-0-0')
+    expect(key(due + MIN)).toBe('ring-128-late-0-')
+    // A cadence of 60: 40 minutes left is two thirds of the ring.
+    expect(cadenceRingKey({ session: { ...session, cadenceMin: 60 }, due: T0 + 40 * MIN, now: T0 }, 56)).toBe('ring-56-counting-667-40')
+    // At most one image per minute: 60 one-second steps give at most two keys.
+    expect(new Set(Array.from({ length: 60 }, (_, i) => key(due - 10 * MIN + i * 1000))).size).toBeLessThanOrEqual(2)
   })
 
   it('the menu fits: at most 10 items of at most 32 bytes', () => {

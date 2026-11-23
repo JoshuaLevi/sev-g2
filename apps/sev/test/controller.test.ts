@@ -153,7 +153,8 @@ describe('lens flow (DEMO)', () => {
     await h.advance(2000)
     await h.advance(14_000)
     expect(h.screen().name).toBe('quiet')
-    expect(h.text('corner').trim()).toMatch(/^INC \d+m · upd /)
+    expect(h.text('corner').trim()).toMatch(/^INC \d+m$/)
+    expect(h.screen().containers.find((c) => c.kind === 'image')).toMatchObject({ name: 'ring', width: 56 })
   })
 
   it('speaking says "Didn\'t catch that" for silence and posts nothing', async () => {
