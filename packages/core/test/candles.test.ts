@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CANDLE_LAYOUT, drawCandles, priceToY, type Candle } from '../src/art/candles'
+import { CANDLE_LAYOUT, drawCandles, priceToY, ZONE, type Candle } from '../src/art/candles'
 import { DIM, LIT, MID } from '../src/art/shapes'
 import type { Raster } from '../src/glasses/raster'
 
@@ -91,6 +91,45 @@ describe('candle chart', () => {
     expect(candleRows.at(-1)! - candleRows[0]! + 1).toBeGreaterThanOrEqual(Math.floor((H - 2 * pad - CANDLE_LAYOUT.edge) / 3))
     // The gauge still runs from the price to the edge where the stop sits.
     expect(count(r, MID, plotW, W, H - pad - 4, H - pad - 3)).toBe(CANDLE_LAYOUT.gaugeWidth)
+  })
+
+  it('puts a tick at a chosen candle (at), clamped to the series; without at it marks the newest', () => {
+    const candles = series()
+    const slot = plotW / candles.length
+    const columns = (r: Raster): number[] => Array.from({ length: plotW }, (_, x) => x).filter((x) => count(r, LIT, x, x + 1) > 0)
+    const at5 = columns(drawCandles(W, H, { candles, levels: [{ price: candles[5]!.close, value: LIT, style: 'tick', at: 5 }] }))
+    expect(at5.length).toBe(body + 8)
+    expect(Math.abs((at5[0]! + at5.at(-1)!) / 2 - (5 * slot + slot / 2))).toBeLessThanOrEqual(1)
+    const newest = columns(drawCandles(W, H, { candles, levels: [{ price: candles[19]!.close, value: LIT, style: 'tick' }] }))
+    expect(Math.abs((newest[0]! + newest.at(-1)!) / 2 - (19 * slot + slot / 2))).toBeLessThanOrEqual(1)
+    const beyond = columns(drawCandles(W, H, { candles, levels: [{ price: candles[19]!.close, value: LIT, style: 'tick', at: 99 }] }))
+    expect(beyond).toEqual(newest)
+  })
+
+  it('fills a zone between two prices under the candles, darker than DIM so falling candles stay visible', () => {
+    expect(ZONE).toBeLessThan(DIM)
+    const candles = series()
+    const r = drawCandles(W, H, { candles, zones: [{ from: 1_740, to: 1_710 }] })
+    const range = { lo: Math.min(...candles.map((c) => c.low)), hi: Math.max(...candles.map((c) => c.high)), height: H }
+    const rows = rowsWith(r, ZONE, 10)
+    expect(Math.abs(rows[0]! - Math.round(priceToY(1_740, range)))).toBeLessThanOrEqual(1)
+    expect(Math.abs(rows.at(-1)! - Math.round(priceToY(1_710, range)))).toBeLessThanOrEqual(1)
+    // Candles are drawn over the zone: inside its rows there are still MID and DIM pixels.
+    expect(count(r, MID, 0, plotW, rows[0]!, rows.at(-1)! + 1)).toBeGreaterThan(0)
+    expect(count(r, DIM, 0, plotW, rows[0]!, rows.at(-1)! + 1)).toBeGreaterThan(0)
+    // Nothing of the zone outside the plot or outside its rows.
+    expect(count(r, ZONE, plotW, W)).toBe(0)
+    expect(count(r, ZONE, 0, plotW, 0, rows[0]! - 1)).toBe(0)
+  })
+
+  it('runs a zone to the edge where its pinned stop sits when the stop is beyond the range', () => {
+    const candles = series()
+    const last = candles[19]!.close
+    const stop = Math.round(last * 0.8)
+    const r = drawCandles(W, H, { candles, levels: [{ price: stop, value: LIT, pin: true }], zones: [{ from: last, to: stop, value: 40 }] })
+    const rows = rowsWith(r, 40, 10)
+    expect(rows.at(-1)!).toBeGreaterThanOrEqual(H - pad - 2)
+    expect(rows.at(-1)!).toBeLessThanOrEqual(H - pad + 1)
   })
 
   it('draws an unpinned level (the entry) only when it is within 10 %', () => {

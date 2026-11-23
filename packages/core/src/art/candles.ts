@@ -3,8 +3,11 @@
 // LIT stays free for the level that matters (a stop). Levels are dashed lines of 3 px. A pinned
 // level is always in view: when it is near (within `maxSpan` of the newest close, and close enough
 // that the candles keep `minCandleShare` of the height) it widens the price range; otherwise it
-// sits on the edge with a 3 px arrow pointing past it, and the candles keep clear of that edge. A gauge in the right gutter shows the distance from the newest close to a price. No text:
-// numbers belong in text containers. Pure: same input, same pixels, so an image key can stand for it.
+// sits on the edge with a 3 px arrow pointing past it, and the candles keep clear of that edge. A
+// gauge in the right gutter shows the distance from the newest close to a price. A zone is a flat
+// band between two prices under the candles (ZONE, darker than DIM, so falling candles stay visible
+// on it). No text: numbers belong in text containers. Pure: same input, same pixels, so an image
+// key can stand for it.
 import { createRaster, fillRect, segment, type Raster } from '../glasses/raster'
 import { DIM, MID } from './shapes'
 
@@ -19,15 +22,30 @@ export interface ChartLevel {
   readonly price: number
   /** Grey level: LIT for the stop, DIM for an entry or a stop being replaced. */
   readonly value: number
-  /** 'line' (default): dashed across the plot. 'tick': a short mark at the newest candle, for a fill. */
+  /** 'line' (default): dashed across the plot. 'tick': a short mark at one candle, for a fill. */
   readonly style?: 'line' | 'tick'
+  /** For a tick: the candle it marks, 0 = oldest; default the newest. Clamped to the series. */
+  readonly at?: number
   /** Always in view (a stop). Unpinned levels are left out when they are further than `maxSpan`. */
   readonly pin?: boolean
 }
 
+/** A flat band between two prices (either order), drawn under the candles and levels. */
+export interface ChartZone {
+  readonly from: number
+  readonly to: number
+  /** Grey level; default ZONE. Keep it below DIM, or falling candles vanish on the band. */
+  readonly value?: number
+}
+
+/** The default zone grey: one step darker than DIM on the 16-level display. */
+export const ZONE = 48
+
 export interface CandleChart {
   readonly candles: readonly Candle[]
   readonly levels?: readonly ChartLevel[]
+  /** Bands such as the risk between an entry and its stop. They never widen the price range. */
+  readonly zones?: readonly ChartZone[]
   /** A bar in the right gutter from the newest close to this price: the distance to a stop. */
   readonly gauge?: { readonly to: number; readonly value: number } | null
 }
@@ -102,7 +120,16 @@ export function drawCandles(width: number, height: number, chart: CandleChart): 
   const above = levels.some((l) => l.pin && !near(l.price) && l.price > hi)
   const range = { lo, hi, height, top: L.pad + (above ? L.edge : 0), bottom: height - L.pad - (below ? L.edge : 0) }
   const y = (price: number): number => Math.round(priceToY(price, range))
-  const yOf = (l: ChartLevel): number => (near(l.price) ? y(l.price) : l.price < lo ? height - L.pad : L.pad)
+  const edgeY = (price: number): number => (near(price) ? y(price) : price < lo ? height - L.pad : L.pad)
+  const yOf = (l: ChartLevel): number => edgeY(l.price)
+  const clampY = (v: number): number => Math.min(height - L.pad, Math.max(L.pad, v))
+
+  for (const z of chart.zones ?? []) {
+    if (!(Number.isFinite(z.from) && Number.isFinite(z.to) && z.from > 0 && z.to > 0)) continue
+    const a = clampY(edgeY(z.from))
+    const b = clampY(edgeY(z.to))
+    fillRect(r, 0, Math.min(a, b), plotW, Math.max(1, Math.abs(a - b) + 1), z.value ?? ZONE)
+  }
 
   const slot = plotW / candles.length
   candles.forEach((c, i) => {
@@ -123,7 +150,8 @@ export function drawCandles(width: number, height: number, chart: CandleChart): 
   for (const l of levels) {
     const ly = yOf(l)
     if (l.style === 'tick') {
-      const x = Math.round((candles.length - 1) * slot + slot / 2 - L.body / 2) - 4
+      const i = l.at === undefined || !Number.isFinite(l.at) ? candles.length - 1 : Math.min(candles.length - 1, Math.max(0, Math.round(l.at)))
+      const x = Math.round(i * slot + slot / 2 - L.body / 2) - 4
       fillRect(r, x, ly - Math.floor(L.line / 2), L.body + 8, L.line, l.value)
       continue
     }
