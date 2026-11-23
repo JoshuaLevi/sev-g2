@@ -87,8 +87,9 @@ export const EVAL_SET: readonly EvalCase[] = [
     name: 'reply: an ETA question',
     spoken: 'about twenty minutes, we are rolling back',
     current: 'identified', mode: 'reply',
-    expect: { status: ['identified'], nextUpdateMinutes: 20, mentions: ['roll'] },
-    good: { status: 'identified', impact: '', action: 'About 20 minutes, rolling back', nextUpdateMinutes: 20 },
+    // An ETA is not a next-update time (same rule as "should take five minutes"); the ETA stays in the words.
+    expect: { status: ['identified'], nextUpdateMinutes: 0, mentions: ['roll', 'minutes'] },
+    good: { status: 'identified', impact: '', action: 'About 20 minutes, rolling back', nextUpdateMinutes: 0 },
   },
   {
     name: 'reply: customers can retry',

@@ -39,7 +39,7 @@ export function systemPrompt(mode: Mode): string {
     `status: one of ${STATUSES.join(', ')}. Keep the current status unless the words clearly change it: found or know the cause -> identified; stopped the impact, errors dropping, failed over -> mitigated; fix deployed or rolled back and watching -> monitoring; fixed, back to normal, all clear -> resolved. A rollback that is still running is not monitoring yet.`,
     `impact: who or what is affected, only if said, else "" (at most ${IMPACT_MAX} characters).`,
     `action: what is happening or being done next, as a short plain sentence in the speaker's words without filler, at most ${ACTION_MAX} characters, no trailing period needed.`,
-    'nextUpdateMinutes: the minutes until the next update if they said it ("next update in fifteen" -> 15, "in half an hour" -> 30), else 0.',
+    'nextUpdateMinutes: the minutes until the next update if they said when it comes ("next update in fifteen" -> 15, "I will update again in half an hour" -> 30), else 0. An ETA or a duration of the work ("about twenty minutes", "should take five minutes") is not a next-update time: keep it in action and set 0.',
     'Write impact and action in the language that was spoken. Answer with JSON only, matching the schema: {"status": "...", "impact": "...", "action": "...", "nextUpdateMinutes": 0}.',
   ].join('\n')
 }
