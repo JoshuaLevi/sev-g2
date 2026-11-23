@@ -11,14 +11,14 @@ import type { ScreenSpec } from '../src/screens/spec'
 const ev = (e: Record<string, unknown>) => e as unknown as EvenHubEvent
 const page = (name: string): ScreenSpec => ({ name, containers: [{ kind: 'text', id: 1, name: 't', x: 0, y: 0, width: 576, height: 40, content: name, capture: true, padding: 0, brightness: 4 }], menu: [] })
 
-function setup() {
+function setup(options: { holds?: boolean } = {}) {
   let clock = 1000
   const gestures: string[] = []
   let name = 'home'
   const app: GlassesApp = { screen: () => page(name), onGesture: (g) => void gestures.push(g.type), onTick: vi.fn() }
   const renderer: Renderer = { render: vi.fn(async () => undefined), exitDialog: vi.fn(async () => undefined) }
   const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
-  const driver = createDriver(app, renderer, log, () => clock)
+  const driver = createDriver(app, renderer, log, () => clock, options)
   return { driver, renderer, log, gestures, advance: (ms: number) => (clock += ms), go: (n: string) => (name = n), app }
 }
 
@@ -33,6 +33,22 @@ describe('shell driver', () => {
     // Ticks and app requests are paced; the answer to a gesture is not.
     expect(vi.mocked(s.renderer.render).mock.calls.map((c) => c[1])).toEqual([{ immediate: false }, { immediate: true }])
     expect(s.log.info).toHaveBeenCalledWith('screen=home ')
+  })
+
+  it('passes holds to an app that asked for them, and to no other app', () => {
+    const press = ev({ sysEvent: { eventType: OsEventTypeList.LONG_PRESS_EVENT } })
+    const release = ev({ sysEvent: { eventType: OsEventTypeList.LONG_PRESS_RELEASE_EVENT } })
+    const plain = setup()
+    plain.advance(1000)
+    plain.driver.handle(press)
+    plain.driver.handle(release)
+    expect(plain.gestures).toEqual([])
+    const holding = setup({ holds: true })
+    holding.advance(1000)
+    holding.driver.handle(press)
+    holding.advance(700)
+    holding.driver.handle(release)
+    expect(holding.gestures).toEqual(['holdStart', 'holdEnd'])
   })
 
   it('opens the system exit dialog on a double tap, not the app', async () => {

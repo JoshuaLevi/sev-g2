@@ -43,11 +43,13 @@ export function createSimClient(baseUrl, { prefix = '[app]' } = {}) {
       let nudged = Date.now()
       for (;;) {
         // WebKit freezes the page while the Mac screen is locked unless input arrives. A long
-        // press reaches Next as "activity", which the controller ignores, so it keeps the page
-        // running without changing what the app does.
+        // press and its release reach an app as "activity" (or, for an app that asked for holds,
+        // as a hold far shorter than any it acts on), so it keeps the page running without
+        // changing what the app does. The release goes too: a real press always ends.
         if (Date.now() - nudged > NUDGE_MS) {
           nudged = Date.now()
           await this.input('long_press').catch(() => undefined)
+          await this.input('long_press_release').catch(() => undefined)
         }
         await poll()
         const hit = seen.slice(from).find(entry => entry.message.includes(`${APP_PREFIX} ${marker}`))

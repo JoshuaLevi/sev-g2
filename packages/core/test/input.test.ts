@@ -1,6 +1,6 @@
 import { OsEventTypeList, type EvenHubEvent } from '@evenrealities/even_hub_sdk'
 import { describe, expect, it } from 'vitest'
-import { admit, initialFilter, mapHubEvent, markScreenChange, type Gesture } from '../src/glasses/input'
+import { admit, initialFilter, mapHubEvent, markScreenChange, MENU_HOLD_MS, type Gesture } from '../src/glasses/input'
 
 const ev = (e: Record<string, unknown>) => e as unknown as EvenHubEvent
 
@@ -54,5 +54,34 @@ describe('admit', () => {
   it('always lets exit through', () => {
     const first = admit(initialFilter, { type: 'exit' }, 1000)
     expect(admit(first.filter, { type: 'exit' }, 1001).pass).toBe(true)
+  })
+})
+
+describe('holds (opt-in)', () => {
+  const press = ev({ sysEvent: { eventType: OsEventTypeList.LONG_PRESS_EVENT } })
+  const release = ev({ sysEvent: { eventType: OsEventTypeList.LONG_PRESS_RELEASE_EVENT } })
+
+  it('a long press and its release stay activity unless the app asks for holds', () => {
+    expect(mapHubEvent(press)).toEqual({ type: 'activity' })
+    expect(mapHubEvent(release)).toEqual({ type: 'activity' })
+    expect(mapHubEvent(press, { holds: true })).toEqual({ type: 'holdStart' })
+    expect(mapHubEvent(release, { holds: true })).toEqual({ type: 'holdEnd' })
+  })
+
+  it('a hold right after a tap is the menu gesture: the hold and its release are dropped', () => {
+    const tapped = admit(initialFilter, { type: 'tap' }, 1000)
+    const hold = admit(tapped.filter, { type: 'holdStart' }, 1000 + MENU_HOLD_MS - 100)
+    expect(hold.pass).toBe(false)
+    const end = admit(hold.filter, { type: 'holdEnd' }, 2000)
+    expect(end.pass).toBe(false)
+    // The next hold, well after any tap, counts, and so does its release.
+    const later = admit(end.filter, { type: 'holdStart' }, 5000)
+    expect(later.pass).toBe(true)
+    expect(admit(later.filter, { type: 'holdEnd' }, 6000).pass).toBe(true)
+  })
+
+  it('a hold more than 500 ms after a tap counts', () => {
+    const tapped = admit(initialFilter, { type: 'tap' }, 1000)
+    expect(admit(tapped.filter, { type: 'holdStart' }, 1000 + MENU_HOLD_MS + 50).pass).toBe(true)
   })
 })

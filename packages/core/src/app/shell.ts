@@ -9,7 +9,7 @@
 // and stays an in-place upgrade, while the simulator log still gets a screen=<name> marker per
 // chat. A different kind ("chat-1" -> "confirm-reply") counts as a new page.
 import { waitForEvenAppBridge, type EvenAppBridge, type EvenHubEvent } from '@evenrealities/even_hub_sdk'
-import { admit, initialFilter, mapHubEvent, markScreenChange, type Gesture, type GestureFilter } from '../glasses/input'
+import { admit, initialFilter, mapHubEvent, markScreenChange, type Gesture, type GestureFilter, type MapOptions } from '../glasses/input'
 import { bridgeMic, type MicPort } from '../glasses/mic'
 import { createImageSource, type ImageSource } from '../glasses/images'
 import { browserDeflate } from '../glasses/png'
@@ -59,12 +59,14 @@ export interface ShellOptions {
   readonly beatMs?: number
   /** Text pacing: `priority` lists container names, most important first. `ms: 0` turns it off. */
   readonly pace?: PaceOptions
+  /** Deliver a long press as holdStart and its release as holdEnd (off: both stay activity). */
+  readonly holds?: boolean
 }
 
 type NativeWindow = { __nativeSetInterval?: (fn: () => void, ms: number) => unknown }
 
 /** Pure part of the shell: gesture filtering, exit handling and render bookkeeping. Tested without a bridge. */
-export function createDriver(app: GlassesApp, renderer: Renderer, log: Logger, now: () => number) {
+export function createDriver(app: GlassesApp, renderer: Renderer, log: Logger, now: () => number, options: MapOptions = {}) {
   let filter: GestureFilter = initialFilter
   let lastScreen = ''
   let paused = false
@@ -85,7 +87,7 @@ export function createDriver(app: GlassesApp, renderer: Renderer, log: Logger, n
   }
 
   function handle(event: EvenHubEvent): void {
-    const gesture = mapHubEvent(event)
+    const gesture = mapHubEvent(event, options)
     if (!gesture || stopped) return
     if (gesture.type === 'exit') {
       stopped = true
@@ -138,7 +140,7 @@ export async function startShell(options: ShellOptions): Promise<void> {
     renderNow: () => driver?.render() ?? Promise.resolve(),
   }
   const app = await options.create(ctx)
-  driver = createDriver(app, renderer, log, Date.now)
+  driver = createDriver(app, renderer, log, Date.now, { holds: options.holds ?? false })
   bridge.onEvenHubEvent((event) => driver!.handle(event))
   await driver.render()
   log.info(READY_MARKER)
