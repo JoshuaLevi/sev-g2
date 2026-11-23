@@ -1,7 +1,7 @@
 // The countdown ring: a lit arc that empties over a period, minutes in the middle, a solid
 // disc when the time is up. Sampled at known points; no anti-aliasing, so values are exact.
 import { describe, expect, it } from 'vitest'
-import { isRingKey, ringFromKey, ringKey, ringStroke, ringTimer, type RingSpec } from '../src/art/ring'
+import { isRingKey, ringFromKey, ringKey, ringStroke, ringTimer, withRingImages, type RingSpec } from '../src/art/ring'
 import { DIM, LIT, MID, polar } from '../src/art/shapes'
 import type { Raster } from '../src/glasses/raster'
 
@@ -103,5 +103,20 @@ describe('ring keys', () => {
 
   it('refuses keys that are not rings or are out of range', () => {
     for (const key of ['initials-AB', 'ring-0-counting-500-1', 'ring-999-counting-500-1', 'ring-56-blink-500-1', 'ring-56-counting-2000-1', 'ring-56-counting']) expect(ringFromKey(key), key).toBeNull()
+  })
+})
+
+describe('withRingImages', () => {
+  it('registers a drawer once for each ring key on a page, and leaves other keys alone', () => {
+    const drawers = new Map<string, () => Raster>()
+    const images = { has: (k: string) => drawers.has(k), register: (k: string, d: () => Raster) => void drawers.set(k, d) }
+    const key = ringKey(spec({ size: 56, fraction: 0.5, label: '7' }))
+    const page = { name: 'p', menu: [], containers: [{ kind: 'image' as const, id: 1, name: 'ring', x: 0, y: 0, width: 56, height: 56, imageKey: key }, { kind: 'image' as const, id: 2, name: 'tile', x: 100, y: 0, width: 96, height: 96, imageKey: 'initials-AB' }] }
+    expect(withRingImages(images, page)).toBe(page)
+    expect([...drawers.keys()]).toEqual([key])
+    expect(drawers.get(key)!().width).toBe(56)
+    const first = drawers.get(key)
+    withRingImages(images, page)
+    expect(drawers.get(key)).toBe(first)
   })
 })

@@ -4,7 +4,9 @@
 // Strokes are at least 3 px; flat fills on LIT, MID and DIM; no blinking. The key carries
 // the whole picture, so an app sends a new image only when the key changes: with whole
 // minutes in the label and the fraction, that is at most once a minute.
+import type { ImageSource } from '../glasses/images'
 import { createRaster, fillCircle, type Raster } from '../glasses/raster'
+import type { ScreenSpec } from '../screens/spec'
 import { drawLetters, LETTER_COLS, LETTER_ROWS } from './letters'
 import { drawPixelText, GLYPH_CHARS, GLYPH_ROWS, measureCells } from './pixel-font'
 import { DIM, fillArc, LIT, MID } from './shapes'
@@ -90,4 +92,14 @@ export function ringFromKey(key: string): RingSpec | null {
   const permille = Number(m[3])
   if (size < MIN_SIZE || size > MAX_SIZE || !STATES.includes(state) || permille > 1000) return null
   return { size, fraction: permille / 1000, label: m[4]!, state }
+}
+
+/** Registers a drawer for every ring key on the page that the image source does not know yet. Returns the page. */
+export function withRingImages(images: Pick<ImageSource, 'has' | 'register'>, spec: ScreenSpec): ScreenSpec {
+  for (const c of spec.containers) {
+    if (c.kind !== 'image' || images.has(c.imageKey)) continue
+    const ring = ringFromKey(c.imageKey)
+    if (ring) images.register(c.imageKey, () => ringTimer(ring))
+  }
+  return spec
 }
