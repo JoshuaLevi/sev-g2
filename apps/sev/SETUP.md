@@ -112,6 +112,19 @@ Done for our deployment: the client "Sev server" exists in `heads-up-work` with 
 
 The project is Internal, so only accounts in our Workspace can connect Google without Google's verification. Slack works without Google; resolve then says "Google is not connected" and only posts the resolved message.
 
+### Pending: Sev's own project, so jurors can connect Google
+
+Not done yet; waits for Joshua's go. An Internal consent screen admits only accounts of our Workspace, and the user type belongs to the whole project, so switching `heads-up-work` to External would also expose Cue's restricted Gmail scopes. Sev therefore gets its own project (https://support.google.com/cloud/answer/15549945):
+
+1. https://console.cloud.google.com/projectcreate, name `heads-up-sev` (the forgewise.ai organisation is fine).
+2. Enable https://console.cloud.google.com/apis/library/calendar-json.googleapis.com and https://console.cloud.google.com/apis/library/drive.googleapis.com for that project.
+3. Google Auth Platform > Get started: app name `Sev`, support email, Audience **External**, contact email. Branding: home page (the repo README), privacy policy URL.
+4. Data Access > Add or remove scopes: `drive.file`, `calendar.freebusy`, `calendar.events.owned`. Note under which heading each lands (non-sensitive or sensitive); none is restricted (https://support.google.com/cloud/answer/13464325).
+5. Clients > Create client > Web application `Sev server`, the same two redirect URIs as above.
+6. Audience > **Publish app** (In production). With only non-sensitive scopes there is no warning screen and no verification (https://support.google.com/cloud/answer/13463073); with a sensitive one, users see the unverified-app screen and the project admits at most 100 new users until it is verified (https://support.google.com/cloud/answer/7454865).
+7. The client id swap: `../../scripts/env-from-clipboard.sh sev GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` with the new values, the same on Vercel, redeploy. Devices that connected Google before connect again (the old refresh tokens belong to the old client).
+8. Check: `npm run smoke:google`, then one sign-in from a personal Gmail account through the phone page.
+
 ## 9. Glasses build
 
 1. `app.json` > `permissions` > `network.whitelist` already lists `https://headsup-sev.vercel.app` and `http://localhost:8796`.
