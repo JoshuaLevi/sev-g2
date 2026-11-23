@@ -75,7 +75,9 @@ export function deviceRoutes(deps: DeviceDeps) {
 
   app.put('/api/me/settings', handle(async (c) => {
     const deviceId = c.get('device').id
-    const result = applySettings(await services.records.settings(deviceId), await body(c))
+    const change = await body(c)
+    await incidents.checkAdminSwitch(ctx(c), change)
+    const result = applySettings(await services.records.settings(deviceId), change)
     if (!result.ok) throw new Refusal(result.error, 400)
     await services.records.saveSettings(deviceId, result.settings)
     return { ok: true, settings: result.settings }

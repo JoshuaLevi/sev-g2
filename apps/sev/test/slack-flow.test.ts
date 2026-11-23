@@ -86,7 +86,7 @@ describe('the incident loop', () => {
     await s.follow(CHANNEL, true)
     const notice = form(s.http.to('chat.postMessage')[0])
     expect(notice.channel).toBe(CHANNEL)
-    expect(notice.text).toContain('Joshua is following this channel on Sev')
+    expect(notice.text).toContain('Joshua follows this channel on Sev')
     expect(notice.thread_ts).toBeUndefined()
   })
 
@@ -183,6 +183,41 @@ describe('the incident loop', () => {
     expect((await s.post('/api/me/post', { kind: 'update', text: 'x'.repeat(2001), idempotencyKey: idem(7) })).status).toBe(400)
     expect((await s.post('/api/me/post', { kind: 'update', text: 'x', idempotencyKey: 'short' })).status).toBe(400)
     expect(s.http.to('chat.postMessage')).toHaveLength(0)
+  })
+
+  it('the admin switch for channel text needs a Slack workspace admin or owner, checked on the server', async () => {
+    const s = await following()
+    const asUser = (admin: boolean) =>
+      s.http.on('users.info', (call) => {
+        const id = new URLSearchParams(call.body).get('user')
+        return slackOk({ user: { id, profile: { display_name: id === WEARER ? 'Joshua' : 'Maya' }, is_admin: admin, is_owner: false, is_primary_owner: false } })
+      })
+    asUser(false)
+    const refused = await s.put('/api/me/settings', { channelTextToClaude: true })
+    expect(refused.status).toBe(403)
+    expect(await refused.json()).toMatchObject({ error: 'Only a Slack workspace admin or owner can switch this on' })
+    expect(form(s.http.to('users.info').at(-1))).toEqual({ user: WEARER })
+    asUser(true)
+    expect((await s.put('/api/me/settings', { channelTextToClaude: true })).status).toBe(200)
+    // Switching it off never needs the check.
+    asUser(false)
+    expect((await s.put('/api/me/settings', { channelTextToClaude: false })).status).toBe(200)
+  })
+
+  it('with channel text going to Claude, following always posts the notice, and the notice says so', async () => {
+    const s = await following()
+    s.http.on('users.info', () => slackOk({ user: { id: WEARER, profile: { display_name: 'Joshua' }, is_owner: true } }))
+    await s.put('/api/me/settings', { channelTextToClaude: true })
+    await s.follow(CHANNEL, false)
+    const notice = form(s.http.to('chat.postMessage').at(-1))
+    expect(notice.text).toContain('Joshua follows this channel on Sev')
+    expect(notice.text).toContain('Claude-written postmortem draft')
+  })
+
+  it('without Slack connected the admin switch cannot be turned on', async () => {
+    const s = await setup()
+    const r = await s.put('/api/me/settings', { channelTextToClaude: true })
+    expect(r.status).toBe(409)
   })
 
   it('reacts with :eyes:, sets status and cadence, skips and snoozes', async () => {

@@ -3,7 +3,7 @@
 // freeBusy on your own calendar, one Slack message with both links, then the data is gone.
 import { describe, expect, it } from 'vitest'
 import { createSealer } from '../server/seal'
-import { completion, form } from './fake-http'
+import { completion, form, slackOk } from './fake-http'
 import { FULL_ENV, setup, slackTs, START, type Harness } from './harness'
 import { CHANNEL, MAYA, message, TEAM, WEARER } from './slack-fixtures'
 
@@ -103,7 +103,9 @@ describe('resolve', () => {
 
   it('includes channel text only with the admin switch on', async () => {
     const s = await incident()
-    await s.put('/api/me/settings', { channelTextToClaude: true })
+    // Only a workspace admin or owner may switch it on; Slack says the wearer is an admin.
+    s.http.on('users.info', () => slackOk({ user: { id: WEARER, profile: { display_name: 'Joshua' }, is_admin: true } }))
+    expect((await s.put('/api/me/settings', { channelTextToClaude: true })).status).toBe(200)
     await s.post('/api/me/resolve', { createDoc: true, createReview: false, idempotencyKey: 'idem-resolve-02' })
     const prompt = JSON.stringify(s.http.json(s.http.to('openrouter.ai').at(-1)).messages)
     expect(prompt).toContain('secret-channel-words')

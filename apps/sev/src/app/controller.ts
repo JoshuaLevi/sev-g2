@@ -16,7 +16,7 @@ import type { CardView, ChannelRow, NowView, ResolveResult, StatusView } from '.
 import { lensDraft } from '../../shared/template'
 import type { SevBackend } from '../backend'
 import type { Capture } from './capture'
-import { calmPage, cardPage, confirmPage, donePage, heardPage, listenPage, MENU, messagePage, noChannelsPage, noticePage, pickPage, quietPage, RESOLVE_CHOICES, resolvedPage, resolvePage, setupPage, updatePage, type Header } from '../screens/pages'
+import { calmPage, cardPage, confirmPage, donePage, heardPage, listenPage, MENU, messagePage, noChannelsPage, NOTICE_CHOICES, NOTICE_REQUIRED, noticePage, pickPage, quietPage, RESOLVE_CHOICES, resolvedPage, resolvePage, setupPage, updatePage, type Header } from '../screens/pages'
 
 export const POLL_CARD_MS = 3000
 export const POLL_CALM_MS = 5000
@@ -25,6 +25,9 @@ export const IDLE_MS = 15_000
 export const LISTEN_S = 15
 /** Without an answer for this long, the lens says the server is not answering. */
 export const STALE_MS = 15_000
+/** A confirm card ignores taps this long after it appears: a post goes out as the wearer. */
+export const ARM_MS = 700
+const CONFIRMING: ReadonlySet<string> = new Set(['confirm', 'notice', 'resolve'])
 
 type StartTimer = (fn: () => void, ms: number) => () => void
 
@@ -90,13 +93,17 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
   let lastInputAt = deps.now()
   let cancelPoll: (() => void) | null = null
   let cancelTick: (() => void) | null = null
+  let shownAt = 0
 
   const render = (immediate = true) => deps.requestRender({ immediate })
   const session = (): Session | null => view?.session ?? status?.session ?? null
   const tz = (): string | undefined => view?.tz ?? status?.settings.tz
 
   function go(next: Mode): void {
-    if (next !== mode) log.info(`mode=${next}`)
+    if (next !== mode) {
+      log.info(`mode=${next}`)
+      if (CONFIRMING.has(next)) shownAt = deps.now()
+    }
     mode = next
   }
 
@@ -397,6 +404,10 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
     else void act(() => backend.skip('update'), 'Later', 'The update card comes back in 5 min')
   }
 
+  function noticeChoices(): readonly string[] {
+    return status?.settings.channelTextToClaude ? NOTICE_REQUIRED : NOTICE_CHOICES
+  }
+
   function openResolve(): void {
     choice = 0
     go('resolve')
@@ -469,7 +480,8 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
         return noChannelsPage(status?.settings.prefix ?? 'inc-', channelsProblem, demo)
       case 'notice': {
         const c = noticeFor
-        return noticePage(c?.name ?? '', status?.slack.user ?? 'you', followNotice(status?.slack.user ?? 'You'), choice, busy, demo)
+        const channelText = status?.settings.channelTextToClaude ?? false
+        return noticePage(c?.name ?? '', status?.slack.user ?? 'you', followNotice(status?.slack.user ?? 'You', channelText), choice, busy, demo, noticeChoices())
       }
       case 'session':
       case 'update':
@@ -498,6 +510,11 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
 
   function onGesture(g: Gesture, at: number): void {
     lastInputAt = at
+    // Only a tap confirms, and not in the first 700 ms: a tap meant for the page before never posts.
+    if (g.type === 'tap' && CONFIRMING.has(mode) && at - shownAt < ARM_MS) {
+      log.info(`tap ignored: the card arms for ${ARM_MS} ms`)
+      return
+    }
     if (g.type === 'menu') {
       if (['session', 'update', 'message', 'done'].includes(mode)) onMenu(g.itemId)
       return
@@ -523,10 +540,13 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
         return
       case 'notice':
         if (busy) return
-        if (g.type === 'swipe') choice = (choice + (g.dir === 'down' ? 1 : 2)) % 3
-        else if (g.type === 'tap' && noticeFor) {
-          if (choice === 2) go('pick')
-          else void follow(noticeFor, choice === 0)
+        if (g.type === 'swipe') {
+          const count = noticeChoices().length
+          choice = (choice + (g.dir === 'down' ? 1 : count - 1)) % count
+        } else if (g.type === 'tap' && noticeFor) {
+          const picked = noticeChoices()[choice]
+          if (picked === 'Cancel') go('pick')
+          else void follow(noticeFor, picked === 'Post notice')
         }
         return
       case 'session':

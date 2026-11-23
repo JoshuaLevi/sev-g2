@@ -65,6 +65,19 @@ export function toStored(m: { ts: string; user?: string; text?: string; thread_t
   return { ts: m.ts, user: m.user, text: (m.text ?? '').slice(0, 500), threadTs: normaliseThread(m.ts, m.thread_ts), parentUser: m.parent_user_id ?? null, expiresAt }
 }
 
+/**
+ * The workspace admin switch (channel text into the postmortem draft) is the one way colleagues'
+ * messages can reach Claude, so the server asks Slack whether the wearer really is a workspace
+ * admin or owner before it may go on. Switching it off needs no check.
+ */
+export async function checkAdminSwitch(ctx: Ctx, change: Record<string, unknown>): Promise<void> {
+  if (change.channelTextToClaude !== true) return
+  if (!ctx.services.slack || !(await ctx.services.slack.connection(ctx.deviceId))) throw new Refusal('Connect Slack first: only a Slack workspace admin or owner can switch this on', 409)
+  const { api, connection } = await slackFor(ctx)
+  const me = await guarded(ctx, () => api.userInfo(connection.userId))
+  if (!me.is_admin && !me.is_owner && !me.is_primary_owner) throw new Refusal('Only a Slack workspace admin or owner can switch this on', 403)
+}
+
 export async function listChannels(ctx: Ctx): Promise<ChannelRow[]> {
   const { api } = await slackFor(ctx)
   const settings = await ctx.services.records.settings(ctx.deviceId)
@@ -97,9 +110,11 @@ export async function startSession(ctx: Ctx, channelId: unknown, notice: unknown
   await Promise.all(stored.map((m) => records.putMessage(session.teamId, channelId, m)))
   await records.setSession(ctx.deviceId, session)
   await records.log(session, { at: ctx.now, kind: 'start', text: `Started following #${channel.name}`, status: session.status })
-  if (notice === true) {
-    const posted = await guarded(ctx, () => api.postMessage(channelId, escapeSlack(followNotice(connection.userName))))
-    if (posted.ts) await records.putMessage(session.teamId, channelId, { ts: posted.ts, user: connection.userId, text: followNotice(connection.userName), threadTs: null, parentUser: null, expiresAt: expiry })
+  // With channel text going to Claude the channel is always told; otherwise the wearer chose on the lens.
+  if (notice === true || settings.channelTextToClaude) {
+    const text = followNotice(connection.userName, settings.channelTextToClaude)
+    const posted = await guarded(ctx, () => api.postMessage(channelId, escapeSlack(text)))
+    if (posted.ts) await records.putMessage(session.teamId, channelId, { ts: posted.ts, user: connection.userId, text, threadTs: null, parentUser: null, expiresAt: expiry })
   }
   ctx.log(`session started (${stored.length} messages in the backfill)`)
   return session

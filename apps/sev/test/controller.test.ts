@@ -54,7 +54,8 @@ function harness(backend?: SevBackend) {
   const screen = (): ScreenSpec => controller.screen(now)
   const text = (name: string) => (screen().containers.find((c) => c.name === name) as TextSpec | undefined)?.content ?? ''
   async function input(g: Gesture) {
-    now += 500
+    // Longer than the 700 ms a confirm card needs before a tap counts.
+    now += 800
     controller.onGesture(g, now)
     await flush()
     await advance(10)
@@ -169,6 +170,74 @@ describe('lens flow (DEMO)', () => {
     await h.input({ type: 'menu', itemId: MENU.speak })
     expect(h.screen().name).toBe('listen')
     expect(DEMO_SPOKEN.length).toBeGreaterThan(0)
+  })
+})
+
+describe('safe confirm (one pattern on every confirm card)', () => {
+  it('a tap within 700 ms of a confirm card is ignored; a later tap posts', async () => {
+    const h = harness()
+    await h.controller.boot()
+    await h.input({ type: 'select', index: 0 })
+    await h.input(down)
+    await h.input(tap)
+    await h.advance(8000)
+    await h.input(tap)
+    expect(h.screen().name).toBe('confirm-reply')
+    h.controller.onGesture(tap, h.now + 300)
+    await h.advance(320)
+    expect(h.screen().name).toBe('confirm-reply')
+    expect(h.lines.some((l) => l.includes('tap ignored'))).toBe(true)
+    h.controller.onGesture(tap, h.now + 500)
+    await h.advance(600)
+    expect(h.screen().name).toBe('done')
+  })
+
+  it('only a tap confirms: a list select or a menu item on a confirm card does nothing', async () => {
+    const h = harness()
+    await h.controller.boot()
+    await h.input({ type: 'select', index: 0 })
+    await h.input(down)
+    await h.input(tap)
+    await h.advance(8000)
+    await h.input(tap)
+    await h.advance(1000)
+    h.controller.onGesture({ type: 'select', index: 0 }, h.now)
+    h.controller.onGesture({ type: 'menu', itemId: 1 }, h.now)
+    await h.advance(50)
+    expect(h.screen().name).toBe('confirm-reply')
+  })
+
+  it('every confirm card names the destination and "as <name>"', async () => {
+    const h = harness()
+    await h.controller.boot()
+    await h.input({ type: 'select', index: 0 })
+    const all = (): string => h.screen().containers.map((c) => ('content' in c ? c.content : '')).join(' | ')
+    expect(all()).toMatch(/-> #inc-edge-feed · as Sam/)
+    await h.input(down)
+    await h.input(tap)
+    await h.advance(8000)
+    await h.input(tap)
+    expect(all()).toMatch(/-> #inc-edge-feed · thread Maya · as Sam/)
+    await h.input(down)
+    await h.input(tap)
+    await h.input({ type: 'menu', itemId: MENU.resolve })
+    expect(h.screen().name).toBe('resolve')
+    expect(all()).toMatch(/-> #inc-edge-feed · as Sam/)
+  })
+})
+
+describe('the follow notice', () => {
+  it('cannot be skipped while channel text goes to Claude, and says so', async () => {
+    const backend = createDemoBackend(() => T0)
+    await backend.saveSettings({ channelTextToClaude: true })
+    const h = harness(backend)
+    await h.controller.boot()
+    await h.input({ type: 'select', index: 0 })
+    expect(h.text('choice')).toBe('▶ Post notice       Cancel')
+    expect(h.text('body')).toContain('postmortem draft')
+    await h.input(down)
+    await h.input(tap)
+    expect(h.screen().name).toBe('pick')
   })
 })
 

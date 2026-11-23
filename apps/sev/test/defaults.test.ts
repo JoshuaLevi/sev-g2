@@ -30,7 +30,8 @@ describe('smart defaults', () => {
   })
 
   it('the channel notice says what Sev does and that every reply is confirmed', () => {
-    expect(followNotice('Joshua')).toContain('every reply is confirmed before it posts')
+    expect(followNotice('Joshua')).toBe('Joshua follows this channel on Sev (smart glasses): mentions, replies to Joshua and questions show on the lens; replies are confirmed first.')
+    expect(followNotice('Joshua', true)).toMatch(/^Admin setting: messages here may go into a Claude-written postmortem draft\. Joshua follows/)
   })
 })
 

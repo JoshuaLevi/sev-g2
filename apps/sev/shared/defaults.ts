@@ -74,6 +74,8 @@ export function updateOptions(session: Session, template: string, now: number, t
 }
 
 /** The one-line channel notice when the wearer starts following (on by default, phone page switch). */
-export function followNotice(userName: string): string {
-  return `${userName} is following this channel on Sev (smart glasses). Mentions, replies to ${userName}'s messages and questions here show on the lens; every reply is confirmed before it posts.`
+export function followNotice(userName: string, channelTextToClaude = false): string {
+  const base = `${userName} follows this channel on Sev (smart glasses): mentions, replies to ${userName} and questions show on the lens; replies are confirmed first.`
+  // The admin setting goes first, so the lens never cuts it off.
+  return channelTextToClaude ? `Admin setting: messages here may go into a Claude-written postmortem draft. ${base}` : base
 }

@@ -72,11 +72,15 @@ export function noChannelsPage(prefix: string, problem: string | null, demo: boo
 }
 
 /** The confirm before the one-line channel notice (on by default; the phone page switches it). */
-export function noticePage(channel: string, userName: string, notice: string, choice: number, busy: boolean, demo: boolean): ScreenSpec {
+export const NOTICE_CHOICES = ['Post notice', 'No notice', 'Cancel'] as const
+/** With channel text going to Claude the notice is not optional. */
+export const NOTICE_REQUIRED = ['Post notice', 'Cancel'] as const
+
+export function noticePage(channel: string, userName: string, notice: string, choice: number, busy: boolean, demo: boolean, choices: readonly string[] = NOTICE_CHOICES): ScreenSpec {
   return page('notice', [
     line(1, 'dest', R[0], `${demo ? 'DEMO ' : ''}-> #${channel} · as ${userName}`, 3),
-    lines(2, 'body', R[1], 4, notice, 3),
-    raw(3, 'choice', R[5], busy ? 'Following...' : choiceRow(['Post notice', 'No notice', 'Cancel'], choice), 4),
+    lines(2, 'body', R[1], 5, notice, 3),
+    raw(3, 'choice', R[5], busy ? 'Following...' : choiceRow(choices, choice), 4),
     line(4, 'hint', R[6], busy ? ' ' : 'swipe = choose · tap = confirm', 1),
   ])
 }

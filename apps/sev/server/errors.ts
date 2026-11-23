@@ -6,7 +6,7 @@ import { ServiceError } from './fetch'
 export class Refusal extends Error {
   constructor(
     message: string,
-    readonly status: 400 | 404 | 409 | 422 | 429 = 409,
+    readonly status: 400 | 403 | 404 | 409 | 422 | 429 = 409,
   ) {
     super(message)
   }

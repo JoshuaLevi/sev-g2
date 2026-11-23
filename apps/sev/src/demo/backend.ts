@@ -79,7 +79,7 @@ export function createDemoBackend(now: () => number, wait: (ms: number) => Promi
       openedAt = now()
       const startedAt = openedAt - (15 * 60 - DEMO_UPDATE_DUE_S) * 1000
       session = { id: `demo-${seq++}`, teamId: 'T0DEMO', channelId: channel.id, channelName: channel.name, userId: DEMO_USER.id, userName: DEMO_USER.name, status: 'investigating', startedAt, cadenceMin: 15, lastUpdateAt: null, updateSnoozedUntil: null }
-      own = notice ? [{ ts: tsOf(startedAt, 1), user: DEMO_USER.id, text: 'Sam is following this channel on Sev', threadTs: null, parentUser: null, expiresAt: openedAt + MESSAGE_TTL_MS }] : []
+      own = notice ? [{ ts: tsOf(startedAt, 1), user: DEMO_USER.id, text: 'Sam follows this channel on Sev', threadTs: null, parentUser: null, expiresAt: openedAt + MESSAGE_TTL_MS }] : []
       skipped.clear()
       return session
     },

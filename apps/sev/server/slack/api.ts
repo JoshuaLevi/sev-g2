@@ -65,6 +65,9 @@ export interface SlackUser {
   readonly real_name?: string
   readonly deleted?: boolean
   readonly is_bot?: boolean
+  readonly is_admin?: boolean
+  readonly is_owner?: boolean
+  readonly is_primary_owner?: boolean
   readonly profile?: { readonly display_name?: string; readonly real_name?: string }
 }
 
