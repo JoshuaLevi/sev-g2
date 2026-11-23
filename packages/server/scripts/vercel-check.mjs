@@ -3,7 +3,9 @@
 // /api/health and 401 from /api/me/status without a device secret. Then it proves the access
 // gate on the same bundle, as Vercel runs it (VERCEL=1): without ACCESS_CODE a registered device
 // gets 503 and /api/health says why; with a code (made here, never printed) it gets 403 until it
-// is admitted. No keys needed; Supabase is switched off, so the store is the bundle's /tmp file.
+// is admitted. An app that encrypts user data (DATA_ENCRYPTION_KEY, Cue) gets a made-up key for
+// the gated run and must report it in /api/health without showing it. No keys needed; Supabase
+// is switched off, so the store is the bundle's /tmp file.
 //   npm run vercel:check        (in an app folder)
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -46,7 +48,7 @@ try {
   expect(health.status === 200 && me.status === 401, 'unexpected status')
 
   // As on Vercel, without ACCESS_CODE: locked.
-  for (const name of ['ACCESS_CODE', 'SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY']) delete process.env[name]
+  for (const name of ['ACCESS_CODE', 'DATA_ENCRYPTION_KEY', 'SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY']) delete process.env[name]
   process.env.VERCEL = '1'
   const locked = await serve('locked')
   servers.push(locked)
@@ -57,7 +59,9 @@ try {
 
   // As on Vercel, with a code: 403 until the device is admitted.
   const code = randomBytes(18).toString('base64')
+  const dataKey = randomBytes(32).toString('base64')
   process.env.ACCESS_CODE = code
+  process.env.DATA_ENCRYPTION_KEY = dataKey
   const gated = await serve('gated')
   servers.push(gated)
   const gatedHealth = await (await fetch(`${gated.base}/api/health`)).text()
@@ -66,7 +70,13 @@ try {
   const admit = await fetch(`${gated.base}/api/me/access`, { method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) })
   const after = await fetch(`${gated.base}/api/me/status`, { headers: auth })
   console.log(`vercel-check: VERCEL=1 with ACCESS_CODE -> a device gets ${before.status}, admission ${admit.status}, then ${after.status}`)
-  expect(JSON.parse(gatedHealth).access?.ready === true && !gatedHealth.includes(code), 'health is wrong or shows the code')
+  expect(JSON.parse(gatedHealth).access?.ready === true && !gatedHealth.includes(code) && !gatedHealth.includes(dataKey), 'health is wrong or shows a secret')
+  const data = JSON.parse(gatedHealth).data
+  if (data) {
+    console.log(`vercel-check: VERCEL=1 with DATA_ENCRYPTION_KEY -> data ${JSON.stringify(data)}`)
+    expect(data.encrypted === true && data.ready === true, 'the bundle does not encrypt user data with the key set')
+    expect(lockedHealth.data?.ready === false, 'the bundle does not fail closed on Vercel without DATA_ENCRYPTION_KEY')
+  }
   expect(before.status === 403 && admit.status === 200 && after.status === 200, 'the access gate does not behave as expected')
   console.log('vercel-check passed')
 } catch (error) {
