@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import { pcmToWav } from '@headsup/core/audio/wav'
 import { createSealer } from '../server/seal'
-import { form, slackError, slackOk } from './fake-http'
+import { completion, form, slackError, slackOk } from './fake-http'
 import { FULL_ENV, setup, slackTs, START } from './harness'
 import { CHANNEL, DEV, MAYA, message, TEAM, USER_TOKEN, WEARER } from './slack-fixtures'
 
@@ -223,6 +223,19 @@ describe('the incident loop', () => {
     expect(await r.json()).toMatchObject({ error: 'Voice budget used up · menu still works' })
     // A tap default still posts.
     expect((await s.post('/api/me/post', { cardId: 'update', kind: 'update', text: 'No change', threadTs: null, status: null, idempotencyKey: idem(11) })).status).toBe(200)
+  })
+
+  it('audio is never kept: a spoken update leaves no new key in the store', async () => {
+    const s = await following()
+    await s.follow()
+    s.http.on('openrouter.ai', completion('we found it, rolling back'))
+    const before = (await s.store.list('')).map((r) => r.key).sort()
+    const pcm = new Uint8Array(16_000)
+    const view = new DataView(pcm.buffer)
+    for (let i = 0; i < 8000; i += 1) view.setInt16(i * 2, Math.round(8000 * Math.sin(i / 5)), true)
+    const r = await s.app.request('/api/me/transcribe', { method: 'POST', headers: { Authorization: `Bearer ${s.secret}`, 'Content-Type': 'audio/wav' }, body: pcmToWav(pcm) as unknown as BodyInit })
+    expect(await r.json()).toMatchObject({ text: 'we found it, rolling back' })
+    expect((await s.store.list('')).map((x) => x.key).sort()).toEqual(before)
   })
 
   it('validates posts: thread for replies, length, key', async () => {

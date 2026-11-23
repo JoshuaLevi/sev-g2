@@ -21,6 +21,27 @@ Folder `apps/sev`, package id `ai.forgewise.sev`, made by Forgewise. Heads Up ha
 | UX for display and voice (15%) | [What is on the lens](#what-is-on-the-lens): one card, the default under it, a 128 px ring that empties over the update cadence, brightness for hierarchy, a 15 s quiet page. Voice: one sentence, `Heard: ...`, then Claude's draft on the confirm card; silence says `Didn't catch that`. |
 | Business potential and safety (10%) | [Safety and privacy](#safety-and-privacy): every post confirmed with destination and "as <name>", taps ignored for 700 ms after a confirm card appears, only your own words to Claude unless a Slack workspace admin (checked with Slack) allows channel text, data deleted at resolve, never touches your systems. For on-call rotations on plain Slack, next to incident.io or Rootly or without them. |
 
+## Claims and proof
+
+Each claim names its code and a test; run it in `apps/sev` with the command shown. `test/docs.test.ts` fails when a command here would find no test or a file does not exist.
+
+| Claim | Code | Test | Run |
+| --- | --- | --- | --- |
+| Nothing posts without a confirm card, and a tap in its first 700 ms on the lens does not count | `src/app/controller.ts` | a tap within 700 ms of a confirm card is ignored | `npx vitest run -t "a tap within 700 ms of a confirm card is ignored"` |
+| Every confirm card names the destination and "as <name>" | `src/screens/pages.ts` | every confirm card names the destination | `npx vitest run -t "every confirm card names the destination"` |
+| You never post a word you did not see: no "...", Post only on the last part | `src/screens/pages.ts` | every eval draft and the longest drafts are shown whole; a draft longer than the card shows in parts | `npx vitest run -t "every eval draft and the longest drafts are shown whole"` and `npx vitest run -t "a draft longer than the card shows in parts"` |
+| A double tap, or two taps at the same moment, posts once | `server/incidents.ts`, `packages/server/src/once.ts` | two taps at the same moment with one key post once | `npx vitest run -t "two taps at the same moment with one key post once"` |
+| Channel text reaches Claude only when a Slack workspace admin or owner allows it, checked with `users.info` | `server/incidents.ts`, `server/claude/postmortem.ts` | the admin switch for channel text needs a Slack workspace admin; includes channel text only with the admin switch on | `npx vitest run -t "the admin switch for channel text needs a Slack workspace admin"` and `npx vitest run -t "includes channel text only with the admin switch on"` |
+| A number you did not say never posts: the draft falls back to your words | `server/claude/format.ts` | a number the speaker did not say | `npx vitest run -t "a number the speaker did not say"` |
+| Only requests signed by Slack are trusted, checked against Slack's own test vector | `server/slack/verify.ts` | match the documented example | `npx vitest run -t "match the documented example"` |
+| A Slack retry stores a message once | `server/slack/events.ts` | store a followed channel message once | `npx vitest run -t "store a followed channel message once"` |
+| The incident's data is gone at resolve; Delete my data leaves nothing of the device | `server/incidents.ts`, `server/records.ts` | makes the doc from your own posts only; delete my data revokes the token | `npx vitest run -t "makes the doc from your own posts only"` and `npx vitest run -t "delete my data revokes the token"` |
+| Audio is never kept | `server/routes/device.ts` | audio is never kept | `npx vitest run -t "audio is never kept"` |
+| Every lens page fits the display limits, live and DEMO | `src/screens/pages.ts` | fit the limits with long content | `npx vitest run -t "fit the limits with long content"` |
+| Slack events are answered within 3 s on Vercel | `server/slack/events.ts`, `scripts/smoke.ts` | NOT RUN YET: `npm run smoke:slack-events` once the Slack app exists | NOT RUN YET |
+| The live loop: mention to card, tap to Slack, double tap posts once | `scripts/measure-slack.ts` | NOT RUN YET: `npm run measure:slack` once the Slack app exists | NOT RUN YET |
+| Any Google account can connect for the postmortem and review | `server/google/oauth.ts` | NOT RUN YET: the External Google project and a sign-in with a personal Gmail account | NOT RUN YET |
+
 ## Measured
 
 Only numbers we measured; each row names its method and script.

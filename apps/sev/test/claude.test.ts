@@ -78,6 +78,12 @@ describe('answer checks and fallbacks', () => {
     expect((await formatSpoken(ai, DEFAULT_CLAUDE_MODEL, spoken, 'investigating', 'update')).problem).toBe('Claude was too slow')
   })
 
+  it('a number the speaker did not say sends the words as spoken instead of the draft', async () => {
+    const { ai } = claudeWith(completion('{"status":"identified","impact":"12% of users","action":"Rolling back","nextUpdateMinutes":0}'))
+    const result = await formatSpoken(ai, DEFAULT_CLAUDE_MODEL, 'we found it, rolling back', 'investigating', 'update')
+    expect(result).toMatchObject({ source: 'spoken', problem: 'Claude added a number you did not say', update: { action: 'we found it, rolling back' } })
+  })
+
   it('a used-up OpenRouter credit says so in words the lens can show', async () => {
     const { ai } = claudeWith({ status: 402, json: {} })
     expect((await formatSpoken(ai, DEFAULT_CLAUDE_MODEL, spoken, 'investigating', 'update')).problem).toBe('Voice budget used up')
