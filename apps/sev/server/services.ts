@@ -2,6 +2,7 @@
 // variable switches that service off with a clear status; nothing else breaks.
 import type { OpenRouter } from '@headsup/server/openrouter'
 import type { Store } from '@headsup/server/store'
+import { createBudgetCheck, type Budget } from './budget'
 import { createClaude, DEFAULT_CLAUDE_MODEL } from './claude/claude'
 import { realFetch, type Fetch } from './fetch'
 import { createGoogleAuth, type GoogleAuth } from './google/oauth'
@@ -24,6 +25,8 @@ export interface Services {
   readonly google: GoogleAuth | null
   readonly ai: OpenRouter | null
   readonly model: string
+  /** ok, low or used up, for /api/health (cached 5 minutes). */
+  readonly aiBudget: () => Promise<Budget>
 }
 
 const value = (env: Env, name: string): string | null => {
@@ -52,5 +55,6 @@ export function createServices(env: Env, store: Store, now: () => number, fetche
     google: googleId && googleSecret && publicUrl && sealer ? createGoogleAuth({ clientId: googleId, clientSecret: googleSecret, redirectUri: `${publicUrl}/api/google/callback` }, store, sealer, now, fetcher) : null,
     ai: key ? createClaude(key, (url, init) => fetcher(url, init)) : null,
     model: value(env, 'SEV_CLAUDE_MODEL') ?? DEFAULT_CLAUDE_MODEL,
+    aiBudget: createBudgetCheck(key, fetcher, now),
   }
 }

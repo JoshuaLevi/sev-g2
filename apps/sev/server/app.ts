@@ -26,7 +26,7 @@ export function createApp(deps: ServerDeps): Hono<{ Variables: DeviceVars }> & {
   const extraOrigins = (deps.env.ALLOWED_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean)
   const app = new Hono<{ Variables: DeviceVars }>()
   app.use('*', glassesCors(extraOrigins))
-  app.get('/api/health', (c) => c.json({ ok: true, app: 'sev', access: gate.health(), slack: services.slack ? 'ready' : 'off', events: services.signingSecret ? 'ready' : 'off', google: services.google ? 'ready' : 'off', ai: services.ai ? 'ready' : 'off' }))
+  app.get('/api/health', async (c) => c.json({ ok: true, app: 'sev', access: gate.health(), slack: services.slack ? 'ready' : 'off', events: services.signingSecret ? 'ready' : 'off', google: services.google ? 'ready' : 'off', ai: services.ai ? 'ready' : 'off', aiBudget: await services.aiBudget() }))
   app.post('/api/devices', limitNewDevices(deps.store, deps.now), async (c) => c.json(await pairing.register(deps.now())))
   app.route('/', publicRoutes({ services, pairing, now: deps.now, log }))
   app.use('/api/me/*', requireDevice(pairing))
