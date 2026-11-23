@@ -13,11 +13,15 @@ Folder `apps/sev`, package id `ai.forgewise.sev`, made by Forgewise. Heads Up ha
 
 ## The moment
 
-A SEV2 is running. You are the on-call engineer or the incident commander. Your hands are in a terminal, your eyes on logs or a dashboard, and you are on a bridge call, often sharing your screen, so opening Slack is a context switch or a privacy leak on the shared screen. Meanwhile Support asks in `#inc-edge-feed` "ETA for customers?" and the update rhythm slips.
+You open Sev when you are paged; it doesn't page you. Even Hub apps run only in the foreground and get no alerts while closed, so PagerDuty, your phone or a colleague tells you first. Then you say "open Sev", tap the incident channel and lock the phone. From then on the lens shows only the one thing that needs you.
 
-You say "open Sev" to the glasses, tap the channel, lock the phone. From then on each interruption is a two-second glance and one tap, or one sentence you were going to say on the call anyway: say it once, on the call, and it is in Slack too. When you step away from the laptop, the session comes with you.
+**1. Away from your desk, on call.** You are walking back from lunch, at the coffee bar, at the school gate. The page comes in; your laptop is in your bag. Support asks in `#inc-gameday` "Customers asking, ETA?". On the lens: `Maya (Support) asks:` and her question. You swipe to `On it, back in 10 min.`, check `-> #inc-gameday · thread Maya · as Joshua` and tap `Post`. Maya has her answer in the thread before you are near a keyboard.
 
-Sev is a session, not a pager: Even Hub apps run only in the foreground and get no alerts while closed. You open Sev after your pager (PagerDuty, the phone, a colleague) has told you.
+**2. On the call, walking in.** You join the bridge call on your phone with earbuds and walk into the building. The update timer runs out: `Update due · last one 15m ago`. You choose Speak and say it once, to the call: "We found it, a bad config change on the feed, rolling back, next update in fifteen." Your colleagues hear it, and the lens shows Claude's draft in your team's template: `Identified · Bad config change on the feed, rolling back · Next update 15:00`. One tap and it is in Slack too.
+
+**3. At your desk, sharing your screen.** Your hands are in the terminal and your screen is shared on the call, so opening Slack would be a context switch and would put the whole channel on everyone's screen. Another stakeholder asks for an ETA; you glance, tap, and keep typing. When the fix is out, menu > Resolve incident: a postmortem draft in Google Drive, a review slot on your calendar, one message in the channel, and the incident's data is deleted.
+
+Each interruption is a two-second glance and one tap, or one sentence you were going to say on the call anyway.
 
 ## What is on the lens
 
@@ -48,9 +52,7 @@ Fixed rules, no AI (`shared/rules.ts`):
 
 A card goes away when you answer in its thread (Sev sees your own message), when you mention the asker in a top-level message after it, or when you tap Skip. Oldest first within each rank; `+2 waiting` says how many more.
 
-## Try it in 2 minutes
-
-**Without accounts (simulator, DEMO):**
+## Try it in 2 minutes (simulator, no accounts)
 
 ```bash
 npm install                      # in the repo root
@@ -61,13 +63,29 @@ npx evenhub-simulator "http://localhost:5196/?demo=1" --automation-port 9396 --n
 
 A made-up incident runs: Maya asks for an ETA after 3 s, the update falls due after 30 s, Speak plays a scripted sentence. Every page says DEMO. `npm run verify:sim` walks the whole thing and saves screenshots in `demo/verify/`.
 
-**With your own Slack workspace and a G2** (needs the Sev beta from the Even Hub invite and the access code from our submission notes):
+## Try it as a juror
+
+With your own Slack workspace, your own Google account and a G2. You need the Sev beta from the Even Hub invite and the access code from our submission notes.
+
+**Slack**
 
 1. In your Slack workspace, create a channel `#inc-try` and join it.
 2. Open Sev on the glasses. On the phone page (the Even app, under the glasses view) type the access code, tap **Connect Slack**, open the link in Safari and allow Sev in your workspace. Sev asks only for user scopes; it posts only what you confirm.
 3. On the glasses, tap `#inc-try`, then `No notice`.
 4. From a second account (or a colleague) write in `#inc-try`: `@you ETA?`. Within about 5 s the card shows on the lens. Tap, tap `Post`: the reply is in the thread, as you.
-5. Optional: Connect Google on the phone page, then menu > Resolve incident > Create both.
+
+**Google (after the incident)**
+
+5. On the phone page tap **Connect Google**, open the link in Safari and sign in with any Google account, a personal Gmail address included. Google shows Sev and the three things it asks for: create files in Drive (Sev sees only the files it made), see when you are busy (no titles, no people), and create events on your own calendar.
+6. On the glasses: menu > Resolve incident > `Create both`. A Google Doc `Postmortem draft: #inc-try` appears in your Drive, a 30-minute `Postmortem review` event in the first free slot of the next three working days (nobody is invited), and one message in `#inc-try` with both.
+7. Phone page > **Delete my data** removes your tokens and sessions from the Sev server. To revoke access on Google's side as well: https://myaccount.google.com/permissions.
+
+If Google shows "Google hasn't verified this app" in step 5, a Calendar scope counts as sensitive and Sev is not verified yet: **Advanced > Go to Sev** continues. Sev never asks for Gmail, Tasks or full Drive access.
+
+**Pending before jurors can do this** (setup on our side, not code):
+
+- Google: Sev moves to its own Google Cloud project with an External, published consent screen, so any Google account can connect (today's client is Internal to our Workspace). Then the new client id and secret replace `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` on the server. Steps in [SETUP.md](SETUP.md).
+- Slack: Public Distribution switched on for the Sev Slack app, so it installs in a workspace other than ours ([SETUP.md](SETUP.md), optional section).
 
 ## How it works
 
@@ -137,7 +155,7 @@ Why this shape: the Events API answers inside Slack's 3 seconds because the webh
 - **Keep the session open.** Start Sev with the phone unlocked, then lock it. Reports say a session started cold with the phone locked can freeze after about a minute; a session started in the foreground holds. Test a 60-minute session on your hardware before you rely on it; if it freezes, keep the phone screen on during an incident.
 - **Latency**: a Slack message reaches the lens in the time of Slack's event plus the next poll (every 3 s with a card open, 5 s otherwise). Spoken updates add a transcript and a Claude call: in our eval of 17 spoken updates Claude drafted each in 1.7 to 2.2 s (median 1.9 s), about half a cent each. The lens waits at most 6 s for Claude and then offers your words as spoken.
 - **Slack**: user scopes `channels:history` and `groups:history` let the app receive messages from every channel you are in; Sev stores only the one you follow and drops the rest in memory. Slack needs an `https` URL for sign-in and events, so the Slack part runs on the deployed server, not on `localhost`.
-- **Google**: the OAuth client is Internal to our Workspace, so people outside it need Google's verification before they can connect Google. Slack works without Google.
+- **Google**: Sev's Google app is not verified by Google. With its own External project it needs only `drive.file` (non-sensitive) and two Calendar scopes (not on Google's restricted list); if a Calendar scope counts as sensitive, users see Google's unverified-app screen and at most 100 new users can connect until Google verifies it. Slack works without Google.
 - **Not built**: the head-nod reaction (the :eyes: reaction is in the menu instead), invitations for the review, several incidents at once, and anything outside Slack, Drive and Calendar (PagerDuty, Opsgenie, incident.io, status pages).
 - **Hold to speak** is not available to apps (hold opens the menu), so speaking starts from a `Speak` option.
 
