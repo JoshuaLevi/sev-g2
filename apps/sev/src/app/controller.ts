@@ -3,6 +3,7 @@
 // under it, and never posts without the confirm card (destination, words, Post / Cancel).
 // A double tap is the system exit dialog (the shell); hold-to-speak is not available to apps,
 // so speaking starts from a "Speak" option and stops on a tap or after 15 s.
+import { ApiError } from '@headsup/core/app/api'
 import type { Gesture } from '@headsup/core/glasses/input'
 import { CELEBRATION } from '@headsup/core/glasses/frames'
 import type { GlassesApp } from '@headsup/core/app/shell'
@@ -16,7 +17,7 @@ import type { CardView, ChannelRow, NowView, ResolveResult, StatusView } from '.
 import { lensDraft } from '../../shared/template'
 import type { SevBackend } from '../backend'
 import type { Capture } from './capture'
-import { calmPage, cardPage, confirmPage, donePage, heardPage, listenPage, MENU, messagePage, noChannelsPage, NOTICE_CHOICES, NOTICE_REQUIRED, noticePage, pickPage, quietPage, RESOLVE_CHOICES, resolvedPage, resolvePage, setupPage, updatePage, type Header } from '../screens/pages'
+import { calmPage, cardPage, confirmPage, confirmParts, donePage, heardPage, listenPage, MENU, messagePage, noChannelsPage, NOTICE_CHOICES, NOTICE_REQUIRED, noticePage, pickPage, quietPage, RESOLVE_CHOICES, resolvedPage, resolvePage, setupPage, updatePage, type Header } from '../screens/pages'
 
 export const POLL_CARD_MS = 3000
 export const POLL_CALM_MS = 5000
@@ -40,6 +41,8 @@ export interface ControllerDeps {
   readonly now: () => number
   /** A fresh idempotency key per confirm card. */
   readonly newKey?: () => string
+  /** Resolves once the current screen is on the glasses (ShellContext.renderNow); the arming window starts then. */
+  readonly rendered?: () => Promise<void>
 }
 
 interface Pending {
@@ -51,6 +54,11 @@ interface Pending {
   readonly dest: string
   readonly note: string
   readonly key: string
+  /** The words as lens lines in parts; Post is offered only on the last part. */
+  readonly parts: readonly (readonly string[])[]
+  readonly part: number
+  /** The last try failed or got no answer; a tap retries with the same key. */
+  readonly retry: boolean
 }
 
 type Mode = 'boot' | 'setup' | 'pick' | 'nochannels' | 'notice' | 'session' | 'update' | 'confirm' | 'listen' | 'heard' | 'resolve' | 'resolved' | 'done' | 'message'
@@ -100,11 +108,26 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
   const tz = (): string | undefined => view?.tz ?? status?.settings.tz
 
   function go(next: Mode): void {
-    if (next !== mode) {
-      log.info(`mode=${next}`)
-      if (CONFIRMING.has(next)) shownAt = deps.now()
-    }
+    const entering = next !== mode
+    if (entering) log.info(`mode=${next}`)
     mode = next
+    if (entering && CONFIRMING.has(next)) arm()
+  }
+
+  /**
+   * Starts the 700 ms window in which taps do not count, once the card is really on the lens:
+   * a tap meant for the page before, or made before the words were visible, never posts.
+   */
+  function arm(): void {
+    shownAt = Number.POSITIVE_INFINITY
+    const started = () => {
+      if (shownAt === Number.POSITIVE_INFINITY) shownAt = deps.now()
+    }
+    if (!deps.rendered) return started()
+    render()
+    void deps.rendered().then(started, started)
+    // A render that never answers must not lock the card.
+    deps.later(started, 2000)
   }
 
   function show(text: string, sub: string, back: Mode, hint = 'tap = back', ms = 0): void {
@@ -225,8 +248,8 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
     }
   }
 
-  function confirmFrom(p: Omit<Pending, 'key'>): void {
-    pending = { ...p, key: newKey() }
+  function confirmFrom(p: Omit<Pending, 'key' | 'parts' | 'part' | 'retry'>): void {
+    pending = { ...p, key: newKey(), parts: confirmParts(p.text), part: 0, retry: false }
     choice = 0
     go('confirm')
     render()
@@ -249,8 +272,11 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
       celebrate('Posted', `${clock(result.at, tz())} · as ${session()?.userName ?? 'you'}`)
       void pullNow()
     } catch (error: unknown) {
-      pending = { ...p, note: `Not posted: ${error instanceof Error ? error.message : 'try again'}` }
-      log.warn(`post failed: ${error instanceof Error ? error.message : 'unknown'}`)
+      // No answer at all: Slack may have it already. A retry sends the same key, so the server
+      // answers with that post instead of posting again.
+      const unknown = error instanceof ApiError && error.status === 0
+      pending = { ...p, retry: true, note: unknown ? 'No answer · may already be in Slack' : `Not posted: ${error instanceof Error ? error.message : 'try again'}` }
+      log.warn(`post ${unknown ? 'got no answer' : 'failed'}: ${error instanceof Error ? error.message : 'unknown'}`)
     } finally {
       busy = false
       render()
@@ -333,7 +359,7 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
     render()
     try {
       const draft = await backend.draft(text, l.mode)
-      const note = draft.source === 'claude' ? (demo ? 'DEMO: a made-up Claude draft · check it' : 'Formatted by Claude · check before posting') : `${draft.problem ?? 'Claude unavailable'} · post as spoken?`
+      const note = draft.source === 'claude' ? (demo ? 'DEMO · made-up Claude draft · check it' : 'Claude draft · check before posting') : `Your words as heard · ${draft.problem ?? 'Claude unavailable'}`
       confirmFrom({ kind: l.mode, text: draft.text, threadTs: l.mode === 'reply' ? (l.card?.threadTs ?? null) : null, cardId: l.card?.id ?? 'update', status: l.mode === 'update' ? draft.status : null, dest: l.dest, note })
     } catch (error: unknown) {
       voiceFailed('Could not make a draft', error)
@@ -398,7 +424,7 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
     if (g.type !== 'tap') return
     const o = options[option]
     if (!o) return
-    if (o.kind === 'text') confirmFrom({ kind: 'reply', text: o.text, threadTs: card.threadTs, cardId: card.id, status: null, dest: destination(card), note: 'A tap default · no AI' })
+    if (o.kind === 'text') confirmFrom({ kind: 'reply', text: o.text, threadTs: card.threadTs, cardId: card.id, status: null, dest: destination(card), note: 'Tap default · no AI' })
     else if (o.kind === 'speak') void startListening('reply', card)
     else void act(() => backend.skip(card.id), 'Skipped', 'It stays in Slack')
   }
@@ -412,7 +438,7 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
     }
     if (g.type !== 'tap') return
     const o = options[option]!
-    if (o.kind === 'post') confirmFrom({ kind: 'update', text: o.text, threadTs: null, cardId: 'update', status: o.status, dest: destination(null), note: o.status === session()?.status ? 'A tap default · no AI' : `Moves the status to ${o.label.split(':')[0]}` })
+    if (o.kind === 'post') confirmFrom({ kind: 'update', text: o.text, threadTs: null, cardId: 'update', status: o.status, dest: destination(null), note: o.status === session()?.status ? 'Tap default · no AI' : `Tap default · moves the status to ${o.label.split(':')[0]}` })
     else if (o.kind === 'speak') void startListening('update', null)
     else if (o.kind === 'resolve') openResolve()
     else void act(() => backend.skip('update'), 'Later', 'The update card comes back in 5 min')
@@ -501,7 +527,7 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
       case 'update':
         return sessionPage(now)
       case 'confirm':
-        return pending ? confirmPage({ kind: pending.kind, dest: pending.dest, text: lensDraft(pending.text), note: pending.note, choice, busy }, demo) : sessionPage(now)
+        return pending ? confirmPage({ kind: pending.kind, dest: pending.dest, lines: pending.parts[pending.part] ?? [' '], part: pending.part, parts: pending.parts.length, note: pending.note, retry: pending.retry, choice, busy }, demo) : sessionPage(now)
       case 'listen': {
         const left = listen ? Math.max(0, LISTEN_S - Math.floor((now - listen.startedAt) / 1000)) : LISTEN_S
         return listenPage(listen?.dest ?? '-> Slack', left, demo)
@@ -576,6 +602,15 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
       }
       case 'confirm':
         if (busy || !pending) return
+        // Before the last part a swipe or a tap shows the rest; Post is not there yet.
+        if (pending.part < pending.parts.length - 1) {
+          if (g.type === 'swipe' && g.dir === 'up') pending = { ...pending, part: Math.max(0, pending.part - 1) }
+          else if (g.type === 'swipe' || g.type === 'tap') {
+            pending = { ...pending, part: pending.part + 1 }
+            if (pending.part === pending.parts.length - 1) arm()
+          }
+          return
+        }
         if (g.type === 'swipe') choice = choice === 0 ? 1 : 0
         else if (g.type === 'tap') {
           if (choice === 0) void sendPending()

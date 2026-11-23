@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type { Gesture } from '@headsup/core/glasses/input'
 import { validateSpec } from '@headsup/core/screens/limits'
 import type { ScreenSpec, TextSpec } from '@headsup/core/screens/spec'
+import { ApiError } from '@headsup/core/app/api'
 import { scriptedCapture } from '../src/app/capture'
 import { createController, LISTEN_S } from '../src/app/controller'
 import type { SevBackend } from '../src/backend'
@@ -91,7 +92,7 @@ describe('lens flow (DEMO)', () => {
     await h.input(tap)
     expect(h.screen().name).toBe('confirm-reply')
     expect(h.text('dest')).toBe('DEMO -> #inc-edge-feed · thread Maya · as Sam')
-    expect(h.text('note')).toBe('A tap default · no AI')
+    expect(h.text('note')).toBe('Tap default · no AI')
     await h.input(tap)
     expect(h.screen().name).toBe('done')
     await h.advance(3000)
@@ -108,7 +109,7 @@ describe('lens flow (DEMO)', () => {
     await h.advance(1000)
     expect(h.screen().name).toBe('confirm-update')
     expect(h.text('body').replace(/\n/g, ' ')).toMatch(/^Identified · Bad config change on the feed, rolling back · Next update \d\d:\d\d$/)
-    expect(h.text('note')).toBe('DEMO: a made-up Claude draft · check it')
+    expect(h.text('note')).toBe('DEMO · made-up Claude draft · check it')
     await h.input(tap)
     expect(h.screen().name).toBe('done')
     await h.advance(3000)
@@ -226,6 +227,55 @@ describe('safe confirm (one pattern on every confirm card)', () => {
   })
 })
 
+describe('long drafts and lost answers', () => {
+  const LONG_DRAFT = 'We found it, a bad config change on the price feed that went out with the 14:02 deploy, we are rolling it back now and the error rate is already dropping for most customers in Europe, next update in fifteen minutes once the rollback has finished everywhere and we have watched it'
+
+  it('a draft longer than the card shows in parts; no tap posts before the last part', async () => {
+    const backend = createDemoBackend(() => T0)
+    let posts = 0
+    const h = harness({ ...backend, draft: async () => ({ text: LONG_DRAFT, status: 'identified', source: 'spoken', problem: 'Claude was too slow' }), post: async (r) => ((posts += 1), backend.post(r)) })
+    await h.controller.boot()
+    await h.input({ type: 'select', index: 0 })
+    await h.input(down)
+    await h.input(tap)
+    await h.advance(200)
+    await h.input({ type: 'menu', itemId: MENU.speak })
+    await h.input(tap)
+    await h.advance(500)
+    expect(h.screen().name).toBe('confirm-update')
+    expect(h.text('choice')).toMatch(/^Part 1\/2 · swipe: rest$/)
+    await h.input(tap)
+    expect(posts).toBe(0)
+    expect(h.text('choice')).toBe('▶ Post       Cancel')
+    await h.input(tap)
+    await h.advance(600)
+    expect(posts).toBe(1)
+  })
+
+  it('no answer from the server: it may already be in Slack, and the retry sends the same key', async () => {
+    const backend = createDemoBackend(() => T0)
+    const keys: string[] = []
+    let fail = true
+    const h = harness({ ...backend, post: async (r) => (keys.push(r.idempotencyKey), fail ? Promise.reject(new ApiError(0, 'The Sev server did not answer')) : backend.post(r)) })
+    await h.controller.boot()
+    await h.input({ type: 'select', index: 0 })
+    await h.input(down)
+    await h.input(tap)
+    await h.advance(200)
+    await h.input(tap)
+    await h.input(tap)
+    expect(h.screen().name).toBe('confirm-update')
+    await h.input(tap)
+    expect(h.text('note')).toBe('No answer · may already be in Slack')
+    expect(h.text('hint')).toBe('tap = retry (never twice) · swipe = choose')
+    fail = false
+    await h.input(tap)
+    expect(h.screen().name).toBe('done')
+    expect(new Set(keys).size).toBe(1)
+    expect(keys).toHaveLength(2)
+  })
+})
+
 describe('the follow notice', () => {
   it('cannot be skipped while channel text goes to Claude, and says so', async () => {
     const backend = createDemoBackend(() => T0)
@@ -300,7 +350,7 @@ describe('setup pages (live path)', () => {
     await h.input(tap)
     expect(h.screen().name).toBe('confirm-update')
     expect(h.text('note')).toBe('Not posted: Slack said ratelimited')
-    expect(h.text('hint')).toBe('tap = retry · swipe = choose')
+    expect(h.text('hint')).toBe('tap = retry (never twice) · swipe = choose')
     fail = false
     await h.input(tap)
     expect(h.screen().name).toBe('done')

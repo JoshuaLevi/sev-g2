@@ -4,9 +4,13 @@ import { describe, expect, it } from 'vitest'
 import { validateSpec } from '@headsup/core/screens/limits'
 import type { ScreenSpec, TextSpec } from '@headsup/core/screens/spec'
 import type { Session } from '../shared/incident'
-import { cadenceRingKey, calmPage, cardPage, channelRowText, confirmPage, donePage, heardPage, listenPage, messagePage, noChannelsPage, noticePage, pickPage, quietPage, resolvedPage, resolvePage, SESSION_MENU, setupPage, TILE, updatePage, type Header } from '../src/screens/pages'
+import { cadenceRingKey, calmPage, cardPage, channelRowText, CONFIRM_LINES, confirmPage, confirmParts, donePage, heardPage, listenPage, messagePage, noChannelsPage, noticePage, pickPage, quietPage, resolvedPage, resolvePage, SESSION_MENU, setupPage, TILE, updatePage, type Header } from '../src/screens/pages'
 import { charsFor, textWidth } from '../src/screens/kit'
 import { followNotice } from '../shared/defaults'
+import { ACTION_MAX, IMPACT_MAX, spokenFallback } from '../server/claude/format'
+import { EVAL_SET } from '../scripts/claude-eval-set'
+import { DEFAULT_TEMPLATE, lensDraft, renderReply, renderUpdate } from '../shared/template'
+import { lensText } from '../src/screens/kit'
 
 const LONG = 'Supercalifragilistic expialidocious message that keeps going well past what any lens line could ever show at once, and then some more words'
 const texts = (spec: ScreenSpec) => spec.containers.filter((c): c is TextSpec => c.kind === 'text' && !c.capture)
@@ -40,8 +44,8 @@ const allPages = (demo: boolean): ScreenSpec[] => [
   cardPage(h, { id: 'msg:1.1', who: 'Maximiliana Supercalifragilistic (Support)', why: 'replied to you:', message: LONG, option: LONG, index: 2, count: 4, more: 12, fresh: '' }, demo),
   cardPage(h, { id: 'msg:1.2', who: 'Maya (Support)', why: 'asks:', message: 'Customers asking, ETA?', option: 'Still investigating. Next update 14:45.', index: 0, count: 4, more: 0, fresh: LONG }, demo),
   updatePage(h, { title: LONG, option: LONG, index: 6, count: 7, fresh: '' }, demo),
-  confirmPage({ kind: 'reply', dest: `-> #${session.channelName} · thread Maya · as ${session.userName}`, text: `${LONG} ${LONG}`, note: LONG, choice: 1, busy: false }, demo),
-  confirmPage({ kind: 'update', dest: '-> #inc-edge-feed · as Joshua', text: 'Identified · Bad config on the price feed, rolling back · Next update 15:00', note: 'Formatted by Claude · check before posting', choice: 0, busy: true }, demo),
+  ...confirmParts(`${LONG} ${LONG}`).map((lines, part, all) => confirmPage({ kind: 'reply', dest: `-> #${session.channelName} · thread Maya · as ${session.userName}`, lines, part, parts: all.length, note: LONG, retry: false, choice: 1, busy: false }, demo)),
+  confirmPage({ kind: 'update', dest: '-> #inc-edge-feed · as Joshua', lines: confirmParts('Identified · Bad config on the price feed, rolling back · Next update 15:00')[0]!, part: 0, parts: 1, note: 'Claude draft · check before posting', retry: false, choice: 0, busy: true }, demo),
   listenPage(`-> #${session.channelName} · update`, 15, demo),
   heardPage(LONG, demo),
   resolvePage({ channel: session.channelName, duration: '2h 05m', userName: session.userName, google: true, choice: 2, busy: false }, demo),
@@ -79,7 +83,7 @@ describe('lens pages', () => {
   })
 
   it('the confirm card names the destination and "as" before every post', () => {
-    const page = confirmPage({ kind: 'reply', dest: '-> #inc-edge-feed · thread Maya · as Joshua', text: 'Still investigating. Next update 14:45.', note: 'A tap default · no AI', choice: 0, busy: false }, false)
+    const page = confirmPage({ kind: 'reply', dest: '-> #inc-edge-feed · thread Maya · as Joshua', lines: confirmParts('Still investigating. Next update 14:45.')[0]!, part: 0, parts: 1, note: 'Tap default · no AI', retry: false, choice: 0, busy: false }, false)
     const byName = Object.fromEntries(texts(page).map((t) => [t.name, t.content]))
     expect(byName.dest).toBe('-> #inc-edge-feed · thread Maya · as Joshua')
     expect(byName.choice).toBe('▶ Post       Cancel')
@@ -127,5 +131,46 @@ describe('lens pages', () => {
     const row = channelRowText({ id: 'C1', name: 'inc-édge-feed-ünïcode-'.repeat(5), isPrivate: true, created: T0 - 3 * 60_000 }, T0)
     expect(new TextEncoder().encode(row).length).toBeLessThanOrEqual(63)
     expect(channelRowText({ id: 'C1', name: 'inc-edge-feed', isPrivate: false, created: T0 - 3 * 60_000 }, T0)).toBe('#inc-edge-feed · opened 3m ago')
+  })
+})
+
+describe('the confirm card shows every word it posts', () => {
+  const words = (text: string) => lensText(lensDraft(text)).split(/\s+/).filter(Boolean).join(' ')
+  const shown = (text: string) => confirmParts(text).flat().join(' ').split(/\s+/).filter(Boolean).join(' ')
+  const drafts = [
+    ...EVAL_SET.map((c) => (c.mode === 'reply' ? renderReply({ action: c.good.action, impact: c.good.impact, next: '15:00' }) : renderUpdate(DEFAULT_TEMPLATE, { status: c.good.status, impact: c.good.impact, action: c.good.action, next: '15:00' }))),
+    // The longest a Claude update can be, and the longest the words as spoken can be.
+    renderUpdate(DEFAULT_TEMPLATE, { status: 'investigating', impact: 'impact '.repeat(20).slice(0, IMPACT_MAX).trim(), action: 'rolling back the price feed config '.repeat(6).slice(0, ACTION_MAX).trim(), next: '15:00' }),
+    spokenFallback('we found it '.repeat(40), 'identified').action,
+    'averyveryverylongwordwithoutanyspacesthatdoesnotfitononelensline at all',
+  ]
+
+  it('every eval draft and the longest drafts are shown whole: no "..." and no word lost', () => {
+    for (const text of drafts) {
+      const parts = confirmParts(text)
+      const max = charsFor(576)
+      expect(shown(text), text).toBe(words(text).replace(new RegExp(`(\\S{${max}})(?=\\S)`, 'g'), '$1 '))
+      for (const lines of parts) {
+        expect(lines.length).toBeLessThanOrEqual(CONFIRM_LINES)
+        for (const l of lines) expect(l.endsWith('...') && !text.includes('...'), `"${l}"`).toBe(false)
+      }
+    }
+  })
+
+  it('a draft longer than the card is split, and Post appears only on the last part', () => {
+    const text = spokenFallback('we found it '.repeat(40), 'identified').action
+    const parts = confirmParts(text)
+    expect(parts.length).toBeGreaterThan(1)
+    const page = (part: number) => confirmPage({ kind: 'update', dest: '-> #inc-x · as Joshua', lines: parts[part]!, part, parts: parts.length, note: 'Your words as heard', retry: false, choice: 0, busy: false }, false)
+    const choiceOf = (p: ScreenSpec) => texts(p).find((t) => t.name === 'choice')!.content
+    expect(choiceOf(page(0))).toBe(`Part 1/${parts.length} · swipe: rest`)
+    expect(choiceOf(page(0))).not.toContain('Post')
+    expect(choiceOf(page(parts.length - 1))).toBe('▶ Post       Cancel')
+    for (let i = 0; i < parts.length; i += 1) checkFits(page(i))
+  })
+
+  it('after no answer it says the post may already be in Slack and that a retry never posts twice', () => {
+    const page = confirmPage({ kind: 'reply', dest: '-> #inc-x · as Joshua', lines: ['Still investigating.'], part: 0, parts: 1, note: 'No answer · may already be in Slack', retry: true, choice: 0, busy: false }, false)
+    expect(texts(page).find((t) => t.name === 'hint')!.content).toBe('tap = retry (never twice) · swipe = choose')
   })
 })

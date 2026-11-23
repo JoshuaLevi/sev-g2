@@ -84,6 +84,7 @@ else
         log: ctx.log,
         later: ctx.startTimer,
         requestRender: ctx.requestRender,
+        rendered: ctx.renderNow,
         now: ctx.now,
       })
       if (!demoBackend) mountPhone(backend)

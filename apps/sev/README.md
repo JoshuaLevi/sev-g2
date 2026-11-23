@@ -57,7 +57,7 @@ Each interruption is a two-second glance and one tap, or one sentence you were g
 | Quiet | after 15 s without input: `INC 23m` in the corner beside a 56 px cadence ring | any input shows everything |
 | Card | `Maya (Support) asks:`, `Customers asking, ETA?`, her initials tile, `▶ Still investigating. Next update 14:45.` | swipe: `On it, back in 10 min`, `Speak a reply`, `Skip`; tap chooses |
 | Update due | `Update due · last one 15m ago`, `▶ No change, still investigating. Next 15:00` | swipe: Speak, Identified, Mitigated, Monitoring, Resolved, Later (5 min) |
-| Confirm | `-> #inc-edge-feed · thread Maya · as Joshua`, the exact words, `▶ Post   Cancel` | before every post, no exceptions; only a tap confirms, and not in the first 700 ms |
+| Confirm | `-> #inc-edge-feed · thread Maya · as Joshua`, every word that will be posted (never cut with `...`: a long draft shows as `Part 1/2 · swipe: rest`, and `▶ Post   Cancel` comes only on the last part), and whether it is a `Claude draft`, `Your words as heard` or a `Tap default` | before every post, no exceptions; only a tap confirms, and not in the first 700 ms after the card is on the lens |
 | Speak | `Listening... tap to stop (15 s)`, then `Heard: ...`, then the Claude draft on the confirm card | tap or 15 s stops; silence says `Didn't catch that` |
 | Resolve | `Resolve #inc-edge-feed? 48m`, `Postmortem draft -> your Google Drive`, `Review -> your Calendar` | `Create both / Only resolve / Cancel` |
 | Resolved | `Doc + review posted in the channel`, `Review <day> 10:30 on your calendar`, `This incident's data is deleted` | tap: the next incident |
@@ -149,14 +149,15 @@ Why this shape: the Events API answers inside Slack's 3 seconds because the webh
 
 **Writes**
 - Nothing is ever posted automatically. Every post shows the channel, the thread and "as <your name>" first, then waits for a tap on `Post`. Only a tap confirms, never your voice, and a confirm card ignores taps for its first 700 ms, so a tap meant for the page before never posts.
-- An idempotency key per confirm card, claimed atomically on the server: a double tap, two taps at once or a retry never posts twice.
+- An idempotency key per confirm card, claimed atomically on the server: a double tap, two taps at once or a retry never posts twice. When the server does not answer, the card does not say "Not posted": it says `No answer · may already be in Slack`, and the retry sends the same key, so the server answers with that post instead of posting again.
+- The card shows every word it will post. A draft too long for the card comes in parts, and Post appears only on the last one.
 - The :eyes: reaction is the only other write, and only from the menu.
 - A one-line notice (on by default, a phone page switch) tells your colleagues that messages that mention you or ask a question show on your glasses, and that every reply is confirmed.
 
 **What goes to Claude, and why**
 - By default only your own words: the sentence you spoke (to format it) and your own posted updates and status changes (for the postmortem summary). The current status goes along so Claude keeps it unless your words change it.
 - Channel messages from other people never go to Claude, unless a workspace admin switches on "allow incident-channel text in the postmortem draft" on the phone page (off by default, explained there). The server asks Slack (`users.info`) whether you are a workspace admin or owner before the switch may go on, and while it is on, following a channel always posts the notice, which says so first.
-- Claude is told never to add a fact, number, name, cause, time or promise you did not say, and never to guess a root cause. Sev checks the answer: a number in the draft that you did not say makes the lens show your words as spoken instead, with `Claude added a number you did not say · post as spoken?`.
+- Claude is told never to add a fact, number, name, cause, time or promise you did not say, and never to guess a root cause. Sev checks the answer: a number in the draft that you did not say makes the lens show your words as spoken instead, with `Your words as heard · Claude added a number you did not say`.
 - Requests go through OpenRouter with `provider.data_collection: deny` (only providers that neither keep nor train on prompts). Anthropic's commercial terms say it does not train on customer content.
 
 **Slack's API terms** (slack.com/terms-of-service/api): no Slack data is used to train any model; no bulk export (Sev reads one channel you chose, 15 messages back at most); data is kept to the minimum (below); an app used outside your own organisation needs the installing organisation's explicit authorization, which is the workspace install, plus the admin switch above for channel text. The terms do not forbid sending a message to an LLM for inference; they forbid training. Sev sends your own words, not your colleagues', unless your admin chose otherwise.

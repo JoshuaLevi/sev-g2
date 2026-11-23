@@ -9,6 +9,7 @@ import type { ContainerSpec, ListSpec, MenuItemSpec, ScreenSpec } from '@headsup
 import { APP_NAME } from '../../shared/brand'
 import { dueWords, elapsed, STATUS_LABEL, type Session } from '../../shared/incident'
 import { ago, clock, dayLabel, MINUTE } from '../../shared/time'
+import { lensDraft } from '../../shared/template'
 import type { ChannelRow, ResolveResult } from '../../shared/types'
 import { alignRight, box, charsFor, choiceRow, demoLabel, dots, fitBytes, fitLines, lensText, page, rows } from './kit'
 
@@ -206,25 +207,67 @@ export function updatePage(h: Header, u: UpdateText, demo: boolean): ScreenSpec 
   )
 }
 
+/** Lines of the confirm body: the words to post are shown whole, never cut with "...". */
+export const CONFIRM_LINES = 4
+
+/**
+ * The words to post as lens lines, every word kept: wrapped at the line width, a word longer
+ * than a line split over lines. The same lens-safe text the card shows (no mrkdwn stars,
+ * glyphs the font drops mapped or left out).
+ */
+export function confirmLines(text: string): string[] {
+  const max = charsFor(W)
+  const out: string[] = []
+  let current = ''
+  for (const word of lensText(lensDraft(text)).split(/\s+/).filter(Boolean)) {
+    const pieces = word.match(new RegExp(`.{1,${max}}`, 'gu')) ?? [word]
+    for (const piece of pieces) {
+      const candidate = current === '' ? piece : `${current} ${piece}`
+      if (candidate.length <= max) current = candidate
+      else {
+        out.push(current)
+        current = piece
+      }
+    }
+  }
+  return current === '' ? out : [...out, current]
+}
+
+/** The body in parts of CONFIRM_LINES lines; a short text is one part. */
+export function confirmParts(text: string): string[][] {
+  const all = confirmLines(text)
+  const parts: string[][] = []
+  for (let i = 0; i < all.length; i += CONFIRM_LINES) parts.push(all.slice(i, i + CONFIRM_LINES))
+  return parts.length > 0 ? parts : [[' ']]
+}
+
 export interface ConfirmText {
   readonly kind: string
   /** "-> #inc-edge-feed · thread Maya · as Joshua" */
   readonly dest: string
-  readonly text: string
-  /** Formatted by Claude / Claude unavailable · post as spoken? / Not posted: ... */
+  /** This part's lines (confirmParts), shown as they are. */
+  readonly lines: readonly string[]
+  readonly part: number
+  readonly parts: number
+  /** Claude draft / Your words as heard / Tap default / Not posted: ... / No answer ... */
   readonly note: string
+  /** The last try failed or got no answer: a tap tries again with the same key. */
+  readonly retry: boolean
   readonly choice: number
   readonly busy: boolean
 }
 
-/** S5: before every post, the destination and the exact words. */
+/** S5: before every post, the destination and every word; Post only on the last part. */
 export function confirmPage(c: ConfirmText, demo: boolean): ScreenSpec {
+  const last = c.part >= c.parts - 1
+  const choice = c.busy ? 'Posting...' : last ? choiceRow(['Post', 'Cancel'], c.choice) : `Part ${c.part + 1}/${c.parts} · swipe: rest`
+  const hint = c.busy ? ' ' : !last ? 'swipe or tap = the rest of the words' : c.retry ? 'tap = retry (never twice) · swipe = choose' : 'swipe = choose · tap = confirm'
   return page(`confirm-${c.kind}`, [
     line(1, 'dest', R[0], `${demo ? 'DEMO ' : ''}${c.dest}`, 3),
-    lines(2, 'body', R[1], 4, c.text, 4),
+    box(2, 'body', 0, R[1], W, rows(CONFIRM_LINES), c.lines.join('\n') || ' ', 4),
     line(3, 'note', R[4], c.note || ' ', 2),
-    raw(4, 'choice', R[5], c.busy ? 'Posting...' : choiceRow(['Post', 'Cancel'], c.choice), 4),
-    line(5, 'hint', R[6], c.busy ? ' ' : c.note.startsWith('Not posted') ? 'tap = retry · swipe = choose' : 'swipe = choose · tap = confirm', 1),
+    raw(4, 'choice', R[5], choice, 4),
+    line(5, 'hint', R[6], hint, 1),
   ])
 }
 
