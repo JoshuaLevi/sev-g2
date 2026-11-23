@@ -21,7 +21,8 @@
     "smoke:claude": "tsx scripts/smoke.ts claude",
     "smoke:openrouter": "tsx scripts/smoke.ts openrouter",
     "smoke:google": "tsx scripts/smoke.ts google",
-    "eval:claude": "tsx scripts/eval-claude.ts"
+    "eval:claude": "tsx scripts/eval-claude.ts",
+    "measure:slack": "tsx scripts/measure-slack.ts"
   },
   "dependencies": {
     "@headsup/core": "*",
