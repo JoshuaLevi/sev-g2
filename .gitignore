@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.ehpk
+.env
+.env.local
+.env.*.local
+.data/
+**/demo/verify*/
+coverage/
+.DS_Store
+.vercel/

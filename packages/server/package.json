@@ -1,0 +1,17 @@
+{
+  "name": "@headsup/server",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Shared backend kit for the Heads Up apps: env checks and the setup report, OpenRouter (chat, and voice with a silence gate), key-value store (file or Supabase), pairing codes, device auth, the access code gate (ACCESS_CODE), CORS, the Vercel build. Written 21-22 Nov 2026, before the build week.",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "hono": "^4.6.0"
+  }
+}
