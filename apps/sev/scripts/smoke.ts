@@ -88,7 +88,9 @@ async function openrouter(): Promise<void> {
   const response = await fetch('https://openrouter.ai/api/v1/key', { headers: { Authorization: `Bearer ${need('OPENROUTER_API_KEY')}` } })
   if (!response.ok) throw new Error(`OpenRouter refused the key (${response.status})`)
   const info = ((await response.json()) as { data?: { label?: string; limit?: number | null; usage?: number } }).data ?? {}
-  say(`ok   key "${info.label ?? 'unnamed'}", used $${(info.usage ?? 0).toFixed(2)}${info.limit ? ` of $${info.limit}` : ', no limit set'}`)
+  // OpenRouter labels an unnamed key with a masked piece of the key itself: never print that.
+  const label = !info.label || /^sk-/.test(info.label) ? 'the key' : `key "${info.label}"`
+  say(`ok   ${label} works, used $${(info.usage ?? 0).toFixed(2)}${info.limit ? ` of $${info.limit}` : ', no limit set'}`)
   const models = ((await (await fetch('https://openrouter.ai/api/v1/models')).json()) as { data?: Array<{ id: string }> }).data ?? []
   say(models.some((m) => m.id === FAST_MODEL) ? `ok   speech model ${FAST_MODEL} is listed` : `FIX  speech model ${FAST_MODEL} is not listed`)
 }
