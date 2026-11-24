@@ -24,18 +24,18 @@ describe('api client', () => {
   it('registers once, keeps the secret in host storage and sends it as a bearer token', async () => {
     const server = fakeServer({ 'GET /api/me/board': () => ({ status: 200, body: { ok: 1 } }) })
     const store = memoryStore()
-    const api = await connectApi({ base: BASE, store, name: 'Edge', fetcher: server.fetcher })
+    const api = await connectApi({ base: BASE, store, name: 'Test app', fetcher: server.fetcher })
     expect(await api.get('/api/me/board')).toEqual({ ok: 1 })
     expect(await store.get(SECRET_KEY)).toBe('secret-1')
     expect(server.calls[1]!.headers.Authorization).toBe('Bearer secret-1')
-    await connectApi({ base: BASE, store, name: 'Edge', fetcher: server.fetcher })
+    await connectApi({ base: BASE, store, name: 'Test app', fetcher: server.fetcher })
     expect(server.calls.filter((c) => c.url.endsWith('/api/devices'))).toHaveLength(1)
   })
 
   it('sends JSON with POST, PUT and DELETE, and raw bytes with upload', async () => {
     const echo = (call: Call) => ({ status: 200, body: { method: call.method, type: call.headers['Content-Type'] ?? null } })
     const server = fakeServer({ 'POST /x': echo, 'PUT /x': echo, 'DELETE /x': echo })
-    const api = await connectApi({ base: BASE, store: memoryStore(), name: 'Edge', fetcher: server.fetcher })
+    const api = await connectApi({ base: BASE, store: memoryStore(), name: 'Test app', fetcher: server.fetcher })
     expect(await api.post('/x', { a: 1 })).toEqual({ method: 'POST', type: 'application/json' })
     expect(await api.put('/x', { a: 2 })).toEqual({ method: 'PUT', type: 'application/json' })
     expect(await api.del('/x')).toEqual({ method: 'DELETE', type: null })
@@ -45,7 +45,7 @@ describe('api client', () => {
 
   it('turns error bodies, dead servers and hung calls into words', async () => {
     const server = fakeServer({ 'GET /a': () => ({ status: 409, body: { error: 'That card expired' } }), 'GET /b': () => ({ status: 400, body: { message: 'Bad focus' } }) })
-    const api = await connectApi({ base: BASE, store: memoryStore(), name: 'Edge', fetcher: server.fetcher })
+    const api = await connectApi({ base: BASE, store: memoryStore(), name: 'Test app', fetcher: server.fetcher })
     await expect(api.get('/a')).rejects.toThrow('That card expired')
     await expect(api.get('/b')).rejects.toThrow('Bad focus')
     await expect(api.get('/nope')).rejects.toMatchObject({ status: 404 })

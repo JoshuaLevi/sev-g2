@@ -32,7 +32,7 @@ export class ApiError extends Error {
 export interface ApiOptions {
   readonly base: string
   readonly store: KeyValueStore
-  /** The app's display name, for "Cannot reach the Edge server". */
+  /** The app's display name, for "Cannot reach the <name> server". */
   readonly name: string
   readonly fetcher?: typeof fetch
   readonly startTimer?: StartTimer

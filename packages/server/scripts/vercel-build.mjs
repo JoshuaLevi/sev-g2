@@ -1,7 +1,7 @@
 // Builds an app server for Vercel with the Build Output API (version 3): one bundled Node.js
 // function that answers every path. Each app's vercel.json runs it as the build command:
 //   node ../../packages/server/scripts/vercel-build.mjs        (app dir = the working directory)
-//   node packages/server/scripts/vercel-build.mjs apps/odds    (app dir as an argument)
+//   node packages/server/scripts/vercel-build.mjs apps/<app>   (app dir as an argument)
 // The entry is <app>/server/vercel-entry.ts. esbuild bundles it with the app and the @headsup
 // workspace packages, because Vercel does not compile the TypeScript those packages export.
 import { build } from 'esbuild'

@@ -2,7 +2,7 @@
 // (GET /api/console) and scripts/verify-sim.mjs keys off these markers, so the
 // prefix and marker formats are part of the verification contract.
 
-/** Default console prefix; each app passes its own ("[work]", "[risk]", "[odds]"). */
+/** Default console prefix; each app passes its own ("[<app>]"). */
 export const LOG_PREFIX = '[app]'
 
 export interface Logger {
