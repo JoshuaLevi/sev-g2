@@ -12,6 +12,8 @@ export const REQUIRED_ENV: Readonly<Record<string, readonly string[]>> = ENV_GRO
 export const OPTIONAL_ENV: Readonly<Record<string, string>> = {
   PUBLIC_URL: 'the local server http://localhost:8796; on Vercel required: https://headsup-sev.vercel.app (Slack needs https)',
   ACCESS_CODE: 'every device may use this server; required on Vercel, at least 12 characters',
+  PRIVACY_CONTACT: 'the privacy page names "the person who runs this server" instead of an address',
+  SEV_README_URL: 'the home page links no README (an https link to it)',
   SEV_CLAUDE_MODEL: 'Claude Opus 5.5 (anthropic/claude-opus-5.5)',
   SLACK_USER_TOKEN: 'only for npm run smoke:slack: the User OAuth Token from the Slack app page',
   SLACK_TEST_CHANNEL: 'only for npm run smoke:slack: the channel (id or name) it posts one test message to',

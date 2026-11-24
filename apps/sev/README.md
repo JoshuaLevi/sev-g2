@@ -176,6 +176,8 @@ Why this shape: the Events API answers inside Slack's 3 seconds because the webh
 
 ## Safety and privacy
 
+The server's own privacy page says the same for anyone, without a sign-in: https://headsup-sev.vercel.app/privacy (Google's consent screen links it).
+
 **Sev never touches your systems.** No rollback, deploy, scaling, runbook or paging action exists in the code. Sev communicates; you fix things at the keyboard.
 
 **Writes**

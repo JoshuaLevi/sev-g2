@@ -7,7 +7,8 @@ export function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
 }
 
-function page(title: string, body: string): string {
+/** A plain page in Sev's style (connect, privacy, home); `body` is HTML the caller escaped. */
+export function htmlPage(title: string, body: string): string {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)} · ${APP_NAME}</title>
@@ -45,7 +46,7 @@ const WHY: Readonly<Record<Service, readonly string[]>> = {
 const LABEL: Readonly<Record<Service, string>> = { slack: 'Slack', google: 'Google' }
 
 export function connectForm(service: Service, code: string, message: string | null = null): string {
-  return page(
+  return htmlPage(
     `Connect ${LABEL[service]}`,
     `<h1>Connect ${LABEL[service]} to ${APP_NAME}</h1>
 <p>Type the code from the ${APP_NAME} phone page.</p>
@@ -61,5 +62,5 @@ ${message ? `<p role="alert"><strong>${escapeHtml(message)}</strong></p>` : ''}
 }
 
 export function resultPage(service: Service, ok: boolean, title: string, detail: string): string {
-  return page(title, `<h1>${escapeHtml(title)}</h1><p>${escapeHtml(detail)}</p>${ok ? '<p>You can close this page and look at your glasses.</p>' : `<p><a href="/api/${service}/connect">Try again</a></p>`}`)
+  return htmlPage(title, `<h1>${escapeHtml(title)}</h1><p>${escapeHtml(detail)}</p>${ok ? '<p>You can close this page and look at your glasses.</p>' : `<p><a href="/api/${service}/connect">Try again</a></p>`}`)
 }
