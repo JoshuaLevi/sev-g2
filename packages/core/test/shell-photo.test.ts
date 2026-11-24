@@ -53,10 +53,14 @@ describe('shell driver', () => {
 
   it('opens the system exit dialog on a double tap, not the app', async () => {
     const s = setup()
+    const seen: string[] = []
+    s.app.onForeground = (state) => void seen.push(state)
     s.advance(1000)
     s.driver.handle(ev({ sysEvent: { eventType: OsEventTypeList.DOUBLE_CLICK_EVENT } }))
     expect(s.renderer.exitDialog).toHaveBeenCalled()
     expect(s.gestures).toEqual([])
+    // The dialog takes the lens: the app hears it as leaving, so nothing pending goes out under it.
+    expect(seen).toEqual(['exit'])
     expect(s.log.info).toHaveBeenCalledWith('exit dialog requested')
   })
 

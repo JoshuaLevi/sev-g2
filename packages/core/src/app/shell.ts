@@ -27,7 +27,11 @@ export interface GlassesApp {
   onGesture(gesture: Gesture, now: number): void
   /** Called on every beat (about once a second). */
   onTick?(now: number): void
-  /** The wearer left the app (another app or the phone in front) or came back. Never a gesture. */
+  /**
+   * Something else took the lens or gave it back: another app, the system menu, the exit dialog
+   * (the shell reports its own double-tap dialog as "exit"). The simulator sends the menu as
+   * FOREGROUND_ENTER and the exit dialog as FOREGROUND_EXIT. Never a gesture.
+   */
   onForeground?(state: 'enter' | 'exit', now: number): void
 }
 
@@ -105,6 +109,7 @@ export function createDriver(app: GlassesApp, renderer: Renderer, log: Logger, n
     if (!verdict.pass || gesture.type === 'activity') return
     paused = false
     if (gesture.type === 'doubleTap') {
+      app.onForeground?.('exit', at)
       paused = true
       log.info(EXIT_MARKER)
       renderer.exitDialog().catch((e: unknown) => log.error(`exit dialog failed: ${describeError(e)}`))
