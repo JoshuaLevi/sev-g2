@@ -30,7 +30,7 @@ Everything else is in place: Sev runs on https://headsup-sev.vercel.app with Goo
    - Client ID: `scripts/env-from-clipboard.sh sev SLACK_CLIENT_ID`
    - Client Secret: `scripts/env-from-clipboard.sh sev SLACK_CLIENT_SECRET`
    - Signing Secret: `scripts/env-from-clipboard.sh sev SLACK_SIGNING_SECRET`
-4. **Vercel.** The same three on project `headsup-sev` (Settings > Environment Variables, Production and Preview, Sensitive), then Deployments > the latest > Redeploy. Or hand this step to the lead, who copies them from `apps/sev/.env` without showing them.
+4. **Vercel.** Tell Claude the three Slack values are in `.env`; it sets them on Vercel and redeploys. (Fallback by hand: the same three on project `headsup-sev`, Settings > Environment Variables, Production and Preview, Sensitive, then Deployments > the latest > Redeploy.)
 5. **Event URL.** Back in the app: **App Manifest** (left menu) > `pbcopy < apps/sev/slack-manifest.yml` > select all, paste > **Save Changes**. If Slack offers **Verify** next to the request URL, click it. Event Subscriptions must say **Verified**.
 6. **Install.** **OAuth & Permissions** > **Install to Forgewise** > Allow. Copy the **User OAuth Token** > `scripts/env-from-clipboard.sh sev SLACK_USER_TOKEN` (only for the check below; the server never reads it).
 7. **Check.** `cd apps/sev && npm run smoke:slack`. It only reads, against production, and must show only `ok` lines: the server has the Slack keys and the signing secret, Slack accepts the client id, secret and redirect URL, the signing secret in `.env` is the one on Vercel, and the user token has every scope. A `FIX` line says what to redo.
