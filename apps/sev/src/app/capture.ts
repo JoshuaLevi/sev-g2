@@ -1,6 +1,6 @@
 // Voice input for one update: the G2 microphones (PCM 16 kHz mono) wrapped as WAV for the
 // server, or in DEMO a scripted sentence so the flow runs in the simulator without a mic.
-// Copied from apps/scout/src/app/capture.ts.
+// The same small capture other apps in this repo use; a candidate for packages/core.
 import { concatBytes, NOTHING_HEARD, pcmToWav } from '@headsup/core/audio/wav'
 import type { MicPort } from '@headsup/core/glasses/mic'
 

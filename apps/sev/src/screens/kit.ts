@@ -34,7 +34,7 @@ export function page(name: string, containers: ScreenSpec['containers'], menu: S
 }
 
 // Rough pixel widths, to push a short value against the right edge of its box (text boxes
-// only align left). Same table as Margin's src/lens/fit.ts and Edge's src/screens/fit.ts:
+// only align left). Same table as Cue's src/screens/kit.ts and Margin's src/lens/fit.ts:
 // a space advances 5 px (simulator 0.9.5), letters are estimated 15-40 % high, so a padded
 // value never wraps. Proposal to move it to core in NOTES-core.md.
 const SPACE_PX = 5
