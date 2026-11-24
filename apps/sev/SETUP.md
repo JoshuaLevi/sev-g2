@@ -24,7 +24,7 @@ scripts/env-from-clipboard.sh sev <VARIABLE>
 
 Everything else is in place: Sev runs on https://headsup-sev.vercel.app with Google, Claude and the access code. Only Slack is missing. Commands run from the repo root; none shows a secret. Sev's Slack app has no bot: it acts with the user token of whoever connects, so there is no bot token to copy.
 
-1. **Workspace.** https://slack.com/get-started#/createnew > your email > the code from the mail > name it `Forgewise`. Create the channel `inc-try` and join it. Invite the colleague who agreed to be filmed.
+1. **Workspace.** https://slack.com/get-started#/createnew > your email > the code from the mail > name it `Forgewise`. Create the channel `inc-price-feed` and join it (the same channel the DEMO, the README and the film show). Invite the colleague who agreed to be filmed.
 2. **App, step 1.** `pbcopy < apps/sev/slack-manifest-step1.yml`, then https://api.slack.com/apps?new_app=1 > **From a manifest** > `Forgewise` > Next > tab **YAML** > select all, paste > Next > **Create**.
 3. **The three values**, on the app's **Basic Information** page under App Credentials. For each: click Copy (or Show, then Copy), then run its command:
    - Client ID: `scripts/env-from-clipboard.sh sev SLACK_CLIENT_ID`
@@ -34,9 +34,9 @@ Everything else is in place: Sev runs on https://headsup-sev.vercel.app with Goo
 5. **Event URL.** Back in the app: **App Manifest** (left menu) > `pbcopy < apps/sev/slack-manifest.yml` > select all, paste > **Save Changes**. If Slack offers **Verify** next to the request URL, click it. Event Subscriptions must say **Verified**.
 6. **Install.** **OAuth & Permissions** > **Install to Forgewise** > Allow. Copy the **User OAuth Token** > `scripts/env-from-clipboard.sh sev SLACK_USER_TOKEN` (only for the check below; the server never reads it).
 7. **Check.** `cd apps/sev && npm run smoke:slack`. It only reads, against production, and must show only `ok` lines: the server has the Slack keys and the signing secret, Slack accepts the client id, secret and redirect URL, the signing secret in `.env` is the one on Vercel, and the user token has every scope. A `FIX` line says what to redo.
-8. **Glasses.** On Sev's phone page: **Connect Slack** > open the link in Safari > Allow. On the lens, tap `#inc-try`. A colleague writes `@Joshua ETA?` and the card is on the lens within a few seconds.
+8. **Glasses.** On Sev's phone page: **Connect Slack** > open the link in Safari > Allow. On the lens, tap `#inc-price-feed`. A colleague writes `@Joshua ETA?` and the card is on the lens within a few seconds.
 
-Optional: `SLACK_TEST_CHANNEL=inc-try` in `apps/sev/.env` and `npm run smoke:slack-post` posts one harmless test message as you, to see how a post made through Sev looks.
+Optional: create and join `#sev-test`, put `SLACK_TEST_CHANNEL=sev-test` in `apps/sev/.env`, and `npm run smoke:slack-post` posts one harmless test message there as you, to see how a post made through Sev looks. Not in `#inc-price-feed`, so the filmed channel stays clean.
 
 ## 1. Two local secrets
 
@@ -90,8 +90,8 @@ Row level security is on with no policies, so only the service role key (server 
 
 A free workspace is enough (apps and the Events API work on the free plan; at most 10 apps, 90 days of history): https://slack.com/get-started#/createnew. Use your own, or a new test workspace. Create two channels and join both:
 
-- `#inc-gameday`: the incident channel for the demo (any name starting with `inc-` shows on the lens);
-- `#sev-test`: where `smoke:slack` posts its one test message.
+- `#inc-price-feed`: the incident channel for the demo and the film (any name starting with `inc-` shows on the lens);
+- `#sev-test` (optional): where `npm run smoke:slack-post` posts its one test message.
 
 For the video: a second real person in the workspace (Support role) who agrees in writing to be on camera.
 
@@ -148,14 +148,14 @@ Done for our deployment: project `heads-up-sev`, External, In production, not ve
 1. `app.json` > `permissions` > `network.whitelist` already lists `https://headsup-sev.vercel.app` and `http://localhost:8796`.
 2. `VITE_API_URL=https://headsup-sev.vercel.app npm run pack` makes `sev.ehpk`.
 3. Upload on the Even Hub as package `ai.forgewise.sev` (fixed after the first upload), name `Sev`, then `npx evenhub promote <version> --to beta`.
-4. On the phone page: the access code > Unlock, **Connect Slack** (open the link in Safari, Allow), **Connect Google**, then set the stakeholders (Choose people > `#inc-gameday` > Add Maya as Support) and the template.
+4. On the phone page: the access code > Unlock, **Connect Slack** (open the link in Safari, Allow), **Connect Google**, then set the stakeholders (Choose people > `#inc-price-feed` > Add Maya as Support) and the template.
 
 ## The Slack loop, end to end (the go/no-go check)
 
 On the deployed server with the beta build:
 
-1. Open Sev with the phone unlocked; it shows `Follow which incident?`. Tap `#inc-gameday`, then `Post notice` (or `No notice`).
-2. From the second account in Slack: `@Joshua ETA?` in `#inc-gameday`. Start a stopwatch. The card should be on the lens within 5 s (Slack's event plus one 3-5 s poll). In the Vercel logs: `slack event stored in <ms> ms` (well under 3000).
+1. Open Sev with the phone unlocked; it shows `Follow which incident?`. Tap `#inc-price-feed`, then `Post notice` (or `No notice`).
+2. From the second account in Slack: `@Joshua ETA?` in `#inc-price-feed`. Start a stopwatch. The card should be on the lens within 5 s (Slack's event plus one 3-5 s poll). In the Vercel logs: `slack event stored in <ms> ms` (well under 3000).
 3. Tap, `Post`: the reply is in the thread, as you. The card is gone.
 4. Wait for the update timer (or tap the calm page), Speak, say a sentence, check the Claude draft on the confirm card, Post.
 5. Menu > Resolve incident > Create both: a Google Doc, a review slot, one Slack message with both, and `This incident's data is deleted`.

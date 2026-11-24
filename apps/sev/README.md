@@ -17,7 +17,7 @@ Folder `apps/sev`, package id `ai.forgewise.sev`, made by Forgewise. Heads Up ha
 | --- | --- |
 | Usefulness on G2 (30%) | [The moment](#the-moment): on call away from the desk, on the call, while sharing your screen. [Which card comes first](#which-card-comes-first): one thing at a time, by fixed rules. The cadence ring on the calm and quiet pages answers "do I owe an update?" at a glance. |
 | Read and write (25%) | Read: Slack Events API to the card (`server/slack/events.ts`, `shared/rules.ts`). Write: your reply or update posted as you with `chat.postMessage` after the confirm (`server/incidents.ts`); at resolve a Google Doc in Drive and an event in Calendar (`server/google/`). Claude via OpenRouter turns one spoken sentence into the team template (`server/claude/format.ts`). |
-| Technical execution (20%) | `npm test` in `apps/sev`: 120 tests (Slack signatures with Slack's own test vector, events in Slack's documented payloads, two taps at once post once, the eval set, every lens page against the display limits). `npm run verify:sim` walks a whole incident in the simulator. [Measured](#measured): the live numbers and how they were taken. |
+| Technical execution (20%) | `npm test` in `apps/sev`: 156 tests (Slack signatures with Slack's own test vector, events in Slack's documented payloads, two taps at once post once, the eval set, every lens page against the display limits). `npm run verify:sim` walks a whole incident in the simulator. [Measured](#measured): the live numbers and how they were taken. |
 | UX for display and voice (15%) | [What is on the lens](#what-is-on-the-lens): one card, the default under it, a 128 px ring that empties over the update cadence, brightness for hierarchy, a 15 s quiet page. Voice: one sentence, `Heard: ...`, then Claude's draft on the confirm card; silence says `Didn't catch that`. |
 | Business potential and safety (10%) | [Safety and privacy](#safety-and-privacy): every post confirmed with destination and "as <name>", taps ignored for 700 ms after a confirm card appears, only your own words to Claude unless a Slack workspace admin (checked with Slack) allows channel text, data deleted at resolve, never touches your systems. For on-call rotations on plain Slack, next to incident.io or Rootly or without them. |
 
@@ -60,7 +60,7 @@ The lens waits at most 6 s for Claude, then offers your words as spoken. An earl
 
 You open Sev when you are paged; it doesn't page you. Even Hub apps run only in the foreground and get no alerts while closed, so PagerDuty, your phone or a colleague tells you first. Then you say "open Sev", tap the incident channel and lock the phone. From then on the lens shows only the one thing that needs you.
 
-**1. Away from your desk, on call.** You are walking back from lunch, at the coffee bar, at the school gate. The page comes in; your laptop is in your bag. Support asks in `#inc-gameday` "Customers asking, ETA?". On the lens: `Maya (Support) asks:` and her question. You swipe to `On it, back in 10 min.`, check `-> #inc-gameday · thread Maya · as Joshua` and tap `Post`. Maya has her answer in the thread before you are near a keyboard.
+**1. Away from your desk, on call.** You are walking back from lunch, at the coffee bar, at the school gate. The page comes in; your laptop is in your bag. Support asks in `#inc-price-feed` "Customers asking, ETA?". On the lens: `Maya (Support) asks:` and her question. You swipe to `On it, back in 10 min.`, check `-> #inc-price-feed · thread Maya · as Joshua` and tap `Post`. Maya has her answer in the thread before you are near a keyboard.
 
 **2. On the call, walking in.** You join the bridge call on your phone with earbuds and walk into the building. The update timer runs out: `Update due · last one 15m ago`. You hold the touchpad and say it once, to the call, then let go: "We found it, a bad config change on the feed, rolling back, next update in fifteen." Your colleagues hear it, and the lens shows Claude's draft in your team's template: `Identified · Bad config change on the feed, rolling back · Next update 15:00`. One tap and it is in Slack too.
 
@@ -84,14 +84,14 @@ Each interruption is a two-second glance and one tap, or one sentence you were g
 | Notice | `-> #inc-price-feed · as Joshua` and the one-line notice for the channel | `Post notice / No notice / Cancel` |
 | Calm | `#inc-price-feed · Investigating · 23m`, `Next update 14:45 (in 4m)`, `Nothing needs you`, and a 128 px cadence ring: the lit arc empties over the cadence with the minutes left in the middle; when the update is due it turns into a disc with `0`, then a lit `LATE` disc | tap: post an update; menu: more |
 | Quiet | after 15 s without input: `INC 23m` in the corner beside a 56 px cadence ring | any input shows everything |
-| Card | `Maya (Support) asks:`, `Customers asking, ETA?`, her initials tile, `▶ Still investigating. Next update 14:45.` | swipe: `On it, back in 10 min`, `Speak a reply`, `Skip`; tap chooses |
-| Update due | `Update due · last one 15m ago`, `▶ No change, still investigating. Next 15:00` | swipe: Speak, Identified, Mitigated, Monitoring, Resolved, Later (5 min) |
-| Confirm | `-> #inc-price-feed · thread Maya · as Joshua`, every word that will be posted (never cut with `...`: a long draft shows as `Part 1/2 · swipe: rest`, and `▶ Post   Cancel` comes only on the last part), and whether it is a `Claude draft`, `Your words as heard` or a `Tap default` | before every post, no exceptions; only a tap confirms, and not in the first 700 ms after the card is on the lens |
-| Speak | hold on the calm, update or card page: `Listening... release to finish (15 s)`, then `Heard: ...`, then the Claude draft on the confirm card. Or the `Speak` option, then `Listening... tap to stop` | release (or a tap) or 15 s stops; a hold under 400 ms does nothing; silence says `Didn't catch that` |
-| Resolve | `Resolve #inc-price-feed? 48m`, `Postmortem draft -> your Google Drive`, `Review -> your Calendar` | `Create both / Only resolve / Cancel` |
-| Resolved | `Doc + review posted in the channel`, `Review <day> 10:30 on your calendar`, `This incident's data is deleted` | tap: the next incident |
+| Card | `Maya (Support) asks:`, `Customers asking, ETA?`, her initials tile, `▶ Still investigating. Next update 14:45.` | swipe: `On it, back in 10 min.`, `Speak a reply`, `Skip`; tap chooses |
+| Update due | `Update due · last one 15m ago`, `▶ No change, still investigating. Next 15:00` | swipe: `Speak an update`, each later status (`Identified: Cause identified, working on the fix`, then Mitigated and Monitoring), `Resolved: close the incident`, `Later (5 min)` |
+| Confirm | `-> #inc-price-feed · thread Maya · as Joshua`, every word that will be posted (never cut with `...`: a long draft shows as `Part 1/2 · swipe: rest`, and `▶ Post   Cancel` comes only on the last part), and what it is: `Claude draft · check before posting`, `Your words as heard · <why>` or `Tap default · no AI` | before every post, no exceptions; only a tap confirms, and not in the first 700 ms after the card is on the lens |
+| Speak | hold on the calm, update or card page: `Listening... release to finish (15 s)`, then `Heard: ...`, then the Claude draft on the confirm card. Or the `Speak` option, then `Listening... tap to stop (15 s)` | release (or a tap) or 15 s stops; a hold under 400 ms does nothing; silence says `Didn't catch that` |
+| Resolve | `Resolve #inc-price-feed? 48m`, `Postmortem draft -> your Google Drive`, `Review: first free 30 min -> your Calendar`, `-> #inc-price-feed · as Joshua: Resolved` | `Create both / Only resolve / Cancel` |
+| Resolved | `Resolved · 48m`, `Doc + review posted in the channel`, `Review <day> 10:30 on your calendar`, `This incident's data is deleted` | tap: the next incident |
 
-After a post the lens shows a short ring and `Posted 14:31 · as Joshua`. If Slack refuses, the confirm card stays with Slack's words (`Not posted: Slack said ratelimited`) and a tap retries; the same idempotency key means a second tap never posts twice. A stale connection says so (`Server: no answer 20 s · retrying`, `Slack sign-in was revoked, connect Slack again`). The menu (tap, then hold) has: Post update / status, Speak update, Cadence 15 / 30 / 60, Skip this card, React :eyes:, Resolve incident, Switch channel, End without doc.
+After a post the lens shows a short ring, `Posted` and under it `14:31 · as Joshua`. If Slack refuses, the confirm card stays with Slack's words (`Not posted: Slack said ratelimited`) and a tap retries; the same idempotency key means a second tap never posts twice. A stale connection says so (`Server: no answer 20 s · retrying`, `Slack sign-in was revoked, connect Slack again`). The menu (tap, then hold) has: Post update / status, Speak update, Cadence 15 / 30 / 60, Skip this card, React :eyes:, Resolve incident, Switch channel, End without doc.
 
 ## Which card comes first
 
@@ -123,15 +123,15 @@ With your own Slack workspace, your own Google account and a G2. You need the Se
 
 **Slack**
 
-1. In your Slack workspace, create a channel `#inc-try` and join it.
+1. In your Slack workspace, create a channel `#inc-price-feed` and join it.
 2. Open Sev on the glasses. On the phone page (the Even app, under the glasses view) type the access code, tap **Connect Slack**, open the link in Safari and allow Sev in your workspace. Sev asks only for user scopes; it posts only what you confirm.
-3. On the glasses, tap `#inc-try`, then `No notice`.
-4. From a second account (or a colleague) write in `#inc-try`: `@you ETA?`. Within about 5 s the card shows on the lens. Tap, tap `Post`: the reply is in the thread, as you.
+3. On the glasses, tap `#inc-price-feed`, then `No notice`.
+4. From a second account (or a colleague) write in `#inc-price-feed`: `@you ETA?`. Within about 5 s the card shows on the lens. Tap, tap `Post`: the reply is in the thread, as you.
 
 **Google (after the incident)**
 
 5. On the phone page tap **Connect Google**, open the link in Safari and sign in with any Google account, a personal Gmail address included. Google first shows "Google hasn't verified this app": Sev has not been through Google's review yet. Tap **Advanced**, then **Go to Sev (unsafe)**. Google then lists the three things Sev asks for: create files in Drive (Sev sees only the files it made), see when you are busy (no titles, no people), and create events on your own calendar. Allow all three.
-6. On the glasses: menu > Resolve incident > `Create both`. A Google Doc `Postmortem draft: #inc-try` appears in your Drive, a 30-minute `Postmortem review` event in the first free slot of the next three working days (nobody is invited), and one message in `#inc-try` with both.
+6. On the glasses: menu > Resolve incident > `Create both`. A Google Doc `Postmortem draft: #inc-price-feed` appears in your Drive, a 30-minute `Postmortem review` event in the first free slot of the next three working days (nobody is invited), and one message in `#inc-price-feed` with both.
 7. Phone page > **Delete my data** removes your tokens and sessions from the Sev server. To revoke access on Google's side as well: https://myaccount.google.com/permissions.
 
 Sev never asks for Gmail, Tasks or full Drive access. Its Google project is its own (not shared with our other apps), so these three permissions are all it can ever ask for.
@@ -209,7 +209,7 @@ The server's own privacy page says the same for anyone, without a sign-in: https
 
 - **Foreground only, not a pager.** Sev cannot wake up for an incident; you open it after you were paged. Even's own notification mirror may show a Slack mention in the background, read-only.
 - **Keep the session open.** Start Sev with the phone unlocked, then lock it. Reports say a session started cold with the phone locked can freeze after about a minute; a session started in the foreground holds. Test a 60-minute session on your hardware before you rely on it; if it freezes, keep the phone screen on during an incident.
-- **Latency**: a Slack message reaches the lens in the time of Slack's event plus the next poll (every 3 s with a card open, 5 s otherwise). Spoken updates add a transcript and a Claude call: in our eval of 17 spoken updates Claude drafted each in 1.7 to 2.2 s (median 1.9 s), about half a cent each. The lens waits at most 6 s for Claude and then offers your words as spoken.
+- **Latency**: a Slack message reaches the lens in the time of Slack's event plus the next poll (every 3 s with a card open, 5 s otherwise). Spoken updates add a transcript and a Claude call: in our eval of 17 spoken updates Claude drafted each in 1.6 to 2.5 s (median 1.97 s), about half a cent each. The lens waits at most 6 s for Claude and then offers your words as spoken.
 - **Slack**: user scopes `channels:history` and `groups:history` let the app receive messages from every channel you are in; Sev stores only the one you follow and drops the rest in memory. Slack needs an `https` URL for sign-in and events, so the Slack part runs on the deployed server, not on `localhost`.
 - **Google**: Sev's Google project is External and published, but Google has not reviewed it yet, so the sign-in first shows Google's "hasn't verified this app" screen (Advanced, then Go to Sev). It asks only for `drive.file` and two Calendar scopes, none on Google's restricted list. Slack works without Google.
 - **Not built**: the head-nod reaction (the :eyes: reaction is in the menu instead), invitations for the review, several incidents at once, and anything outside Slack, Drive and Calendar (PagerDuty, Opsgenie, incident.io, status pages).

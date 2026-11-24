@@ -14,7 +14,7 @@
 //   ACCESS_CODE            the deployment's access code
 //   MEASURE_SENDER_TOKEN   the second account's user token for the Sev Slack app (that person
 //                          opens the app's install link and copies the User OAuth Token)
-//   MEASURE_CHANNEL        the incident channel, id or name (default inc-try); both accounts in it
+//   MEASURE_CHANNEL        the incident channel, id or name (default inc-price-feed); both accounts in it
 //   SEV_URL                default https://headsup-sev.vercel.app
 //   MEASURE_RUNS           10-20, default 12
 // The wearer: the script registers its own device (kept in .data/measure-device.json) and,
@@ -36,7 +36,7 @@ const need = (name: string): string => {
 }
 const BASE = (env.SEV_URL?.trim() || 'https://headsup-sev.vercel.app').replace(/\/+$/, '')
 const RUNS = Math.max(10, Math.min(20, Number(env.MEASURE_RUNS ?? 12) || 12))
-const CHANNEL = (env.MEASURE_CHANNEL?.trim() || 'inc-try').replace(/^#/, '')
+const CHANNEL = (env.MEASURE_CHANNEL?.trim() || 'inc-price-feed').replace(/^#/, '')
 const DEVICE_FILE = resolve(ROOT, '.data/measure-device.json')
 const OUT = resolve(ROOT, 'docs/measured/slack-loop.json')
 const FAST_POLL_MS = 250
