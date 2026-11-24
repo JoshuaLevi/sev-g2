@@ -103,18 +103,18 @@ Slack only accepts `https` for redirect and request URLs, so Slack sign-in and e
 
 ## 8. Google OAuth client "Sev server"
 
-Done for our deployment: the client "Sev server" exists in `heads-up-work` with both redirect URIs, and its id and secret are in `apps/sev/.env`; `npm run smoke:google` accepts it. To make it again (another project or deployment), in `heads-up-work` (Internal audience, Calendar and Drive APIs already on for Cue):
+Our deployment uses Sev's own External project `heads-up-sev` (next section), so any Google account can connect. The first client lived in `heads-up-work` (Internal, shared with Cue); the steps below make such an Internal client again, for a team that only signs in with its own Workspace accounts:
 
 1. https://console.cloud.google.com/auth/clients?project=heads-up-work > **Create client** > Web application, name `Sev server`. Authorized redirect URIs: `https://headsup-sev.vercel.app/api/google/callback` and `http://localhost:8796/api/google/callback`. Create.
 2. https://console.cloud.google.com/auth/scopes?project=heads-up-work > Add or remove scopes: make sure these three are in the list (add `calendar.freebusy`; the other two are there for Cue): `https://www.googleapis.com/auth/drive.file` (the postmortem draft, Sev sees only its own files), `https://www.googleapis.com/auth/calendar.freebusy` (when you are busy, no titles), `https://www.googleapis.com/auth/calendar.events.owned` (one review event on your own calendar). Save.
 3. Copy the client id and secret: `../../scripts/env-from-clipboard.sh sev GOOGLE_CLIENT_ID`, same for `GOOGLE_CLIENT_SECRET`; add both on Vercel and redeploy.
 4. `PUBLIC_URL=https://headsup-sev.vercel.app npm run smoke:google`: the client is accepted and the redirect URI to register. After you connect Google on the phone page it also checks free/busy and Drive, read-only.
 
-The project is Internal, so only accounts in our Workspace can connect Google without Google's verification. Slack works without Google; resolve then says "Google is not connected" and only posts the resolved message.
+An Internal project admits only accounts of its Workspace. Slack works without Google; resolve then says "Google is not connected" and only posts the resolved message.
 
-### Pending: Sev's own project, so jurors can connect Google
+### Sev's own Google project, so jurors can connect Google
 
-Not done yet; waits for Joshua's go. An Internal consent screen admits only accounts of our Workspace, and the user type belongs to the whole project, so switching `heads-up-work` to External would also expose Cue's restricted Gmail scopes. Sev therefore gets its own project (https://support.google.com/cloud/answer/15549945):
+Done for our deployment: project `heads-up-sev`, External, In production, not verified; its client is in `apps/sev/.env` and on Vercel, and `npm run smoke:google` accepts it. The steps below are for making it again. An Internal consent screen admits only accounts of our Workspace, and the user type belongs to the whole project, so switching `heads-up-work` to External would also expose Cue's restricted Gmail scopes. Sev therefore gets its own project (https://support.google.com/cloud/answer/15549945):
 
 1. https://console.cloud.google.com/projectcreate, name `heads-up-sev` (the forgewise.ai organisation is fine).
 2. Enable https://console.cloud.google.com/apis/library/calendar-json.googleapis.com and https://console.cloud.google.com/apis/library/drive.googleapis.com for that project.

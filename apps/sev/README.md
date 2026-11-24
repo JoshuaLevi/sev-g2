@@ -41,7 +41,7 @@ Each claim names its code and a test; run it in `apps/sev` with the command show
 | Every lens page fits the display limits, live and DEMO | `src/screens/pages.ts` | fit the limits with long content | `npx vitest run -t "fit the limits with long content"` |
 | Slack events are answered within 3 s on Vercel | `server/slack/events.ts`, `scripts/smoke.ts` | NOT RUN YET: `npm run smoke:slack-events` once the Slack app exists | NOT RUN YET |
 | The live loop: mention to card, tap to Slack, double tap posts once | `scripts/measure-slack.ts` | NOT RUN YET: `npm run measure:slack` once the Slack app exists | NOT RUN YET |
-| Any Google account can connect for the postmortem and review | `server/google/oauth.ts` | NOT RUN YET: the External Google project and a sign-in with a personal Gmail account | NOT RUN YET |
+| Any Google account can connect for the postmortem and review | `server/google/oauth.ts` | NOT RUN YET: the External project is live and Google accepts its client (`npm run smoke:google`); a sign-in with a personal Gmail account has not run yet | NOT RUN YET |
 
 ## Measured
 
@@ -130,15 +130,14 @@ With your own Slack workspace, your own Google account and a G2. You need the Se
 
 **Google (after the incident)**
 
-5. On the phone page tap **Connect Google**, open the link in Safari and sign in with any Google account, a personal Gmail address included. Google shows Sev and the three things it asks for: create files in Drive (Sev sees only the files it made), see when you are busy (no titles, no people), and create events on your own calendar.
+5. On the phone page tap **Connect Google**, open the link in Safari and sign in with any Google account, a personal Gmail address included. Google first shows "Google hasn't verified this app": Sev has not been through Google's review yet. Tap **Advanced**, then **Go to Sev (unsafe)**. Google then lists the three things Sev asks for: create files in Drive (Sev sees only the files it made), see when you are busy (no titles, no people), and create events on your own calendar. Allow all three.
 6. On the glasses: menu > Resolve incident > `Create both`. A Google Doc `Postmortem draft: #inc-try` appears in your Drive, a 30-minute `Postmortem review` event in the first free slot of the next three working days (nobody is invited), and one message in `#inc-try` with both.
 7. Phone page > **Delete my data** removes your tokens and sessions from the Sev server. To revoke access on Google's side as well: https://myaccount.google.com/permissions.
 
-If Google shows "Google hasn't verified this app" in step 5, a Calendar scope counts as sensitive and Sev is not verified yet: **Advanced > Go to Sev** continues. Sev never asks for Gmail, Tasks or full Drive access.
+Sev never asks for Gmail, Tasks or full Drive access. Its Google project is its own (not shared with our other apps), so these three permissions are all it can ever ask for.
 
 **Pending before jurors can do this** (setup on our side, not code):
 
-- Google: Sev moves to its own Google Cloud project with an External, published consent screen, so any Google account can connect (today's client is Internal to our Workspace). Then the new client id and secret replace `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` on the server. Steps in [SETUP.md](SETUP.md).
 - Slack: Public Distribution switched on for the Sev Slack app, so it installs in a workspace other than ours ([SETUP.md](SETUP.md), optional section).
 
 ## How it works
@@ -212,7 +211,7 @@ The server's own privacy page says the same for anyone, without a sign-in: https
 - **Keep the session open.** Start Sev with the phone unlocked, then lock it. Reports say a session started cold with the phone locked can freeze after about a minute; a session started in the foreground holds. Test a 60-minute session on your hardware before you rely on it; if it freezes, keep the phone screen on during an incident.
 - **Latency**: a Slack message reaches the lens in the time of Slack's event plus the next poll (every 3 s with a card open, 5 s otherwise). Spoken updates add a transcript and a Claude call: in our eval of 17 spoken updates Claude drafted each in 1.7 to 2.2 s (median 1.9 s), about half a cent each. The lens waits at most 6 s for Claude and then offers your words as spoken.
 - **Slack**: user scopes `channels:history` and `groups:history` let the app receive messages from every channel you are in; Sev stores only the one you follow and drops the rest in memory. Slack needs an `https` URL for sign-in and events, so the Slack part runs on the deployed server, not on `localhost`.
-- **Google**: Sev's Google app is not verified by Google. With its own External project it needs only `drive.file` (non-sensitive) and two Calendar scopes (not on Google's restricted list); if a Calendar scope counts as sensitive, users see Google's unverified-app screen and at most 100 new users can connect until Google verifies it. Slack works without Google.
+- **Google**: Sev's Google project is External and published, but Google has not reviewed it yet, so the sign-in first shows Google's "hasn't verified this app" screen (Advanced, then Go to Sev). It asks only for `drive.file` and two Calendar scopes, none on Google's restricted list. Slack works without Google.
 - **Not built**: the head-nod reaction (the :eyes: reaction is in the menu instead), invitations for the review, several incidents at once, and anything outside Slack, Drive and Calendar (PagerDuty, Opsgenie, incident.io, status pages).
 - **Hold to speak** is proven in simulator 0.9.5, where a long press and its release reach the app; on the glasses it is not tried yet. A hold within 500 ms of a tap is the system menu gesture (tap, then hold), so Sev leaves that one alone. The `Speak` option stays as the fallback.
 
