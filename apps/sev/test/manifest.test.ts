@@ -31,3 +31,14 @@ describe('slack manifest', () => {
     expect(long.length).toBeLessThanOrEqual(4000)
   })
 })
+
+describe('slack manifest, step 1', () => {
+  it('is the full manifest without the event subscription, nothing else', () => {
+    const step1 = readFileSync(new URL('../slack-manifest-step1.yml', import.meta.url), 'utf8')
+    const yaml = (text: string) => text.split('\n').filter((l) => !l.trimStart().startsWith('#')).join('\n')
+    const withoutEvents = yaml(manifest).replace(/ {2}event_subscriptions:\n(?: {4}.*\n)+/, '')
+    expect(yaml(step1)).toBe(withoutEvents)
+    expect(step1).not.toContain('request_url')
+    expect(step1).toContain('- https://headsup-sev.vercel.app/api/slack/callback')
+  })
+})

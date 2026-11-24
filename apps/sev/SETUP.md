@@ -15,10 +15,28 @@ scripts/env-from-clipboard.sh sev <VARIABLE>
 | 3 | Supabase table `kv_sev` (existing project) | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_KV_TABLE=kv_sev` (Vercel only) | `/api/health` |
 | 4 | Vercel project `headsup-sev`, region Paris | `PUBLIC_URL` and all of the above | `curl https://headsup-sev.vercel.app/api/health` |
 | 5 | Slack workspace (free) | - | - |
-| 6 | Slack app from the manifest | `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, `SLACK_SIGNING_SECRET` | `npm run smoke:slack-events` |
-| 7 | Install the app, one test message | `SLACK_USER_TOKEN`, `SLACK_TEST_CHANNEL` (local only) | `npm run smoke:slack` |
+| 6 | Slack app from the manifest (see the checklist below) | `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, `SLACK_SIGNING_SECRET` | `npm run smoke:slack` |
+| 7 | Install the app | `SLACK_USER_TOKEN` (local only), optional `SLACK_TEST_CHANNEL` | `npm run smoke:slack`, optional `npm run smoke:slack-post` |
 | 8 | Google OAuth client "Sev server" | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `npm run smoke:google` |
 | 9 | Glasses build on the Even Hub | `VITE_API_URL` at build time | the phone page |
+
+## Slack checklist (Joshua, about 10 minutes)
+
+Everything else is in place: Sev runs on https://headsup-sev.vercel.app with Google, Claude and the access code. Only Slack is missing. Commands run from the repo root; none shows a secret. Sev's Slack app has no bot: it acts with the user token of whoever connects, so there is no bot token to copy.
+
+1. **Workspace.** https://slack.com/get-started#/createnew > your email > the code from the mail > name it `Forgewise`. Create the channel `inc-try` and join it. Invite the colleague who agreed to be filmed.
+2. **App, step 1.** `pbcopy < apps/sev/slack-manifest-step1.yml`, then https://api.slack.com/apps?new_app=1 > **From a manifest** > `Forgewise` > Next > tab **YAML** > select all, paste > Next > **Create**.
+3. **The three values**, on the app's **Basic Information** page under App Credentials. For each: click Copy (or Show, then Copy), then run its command:
+   - Client ID: `scripts/env-from-clipboard.sh sev SLACK_CLIENT_ID`
+   - Client Secret: `scripts/env-from-clipboard.sh sev SLACK_CLIENT_SECRET`
+   - Signing Secret: `scripts/env-from-clipboard.sh sev SLACK_SIGNING_SECRET`
+4. **Vercel.** The same three on project `headsup-sev` (Settings > Environment Variables, Production and Preview, Sensitive), then Deployments > the latest > Redeploy. Or hand this step to the lead, who copies them from `apps/sev/.env` without showing them.
+5. **Event URL.** Back in the app: **App Manifest** (left menu) > `pbcopy < apps/sev/slack-manifest.yml` > select all, paste > **Save Changes**. If Slack offers **Verify** next to the request URL, click it. Event Subscriptions must say **Verified**.
+6. **Install.** **OAuth & Permissions** > **Install to Forgewise** > Allow. Copy the **User OAuth Token** > `scripts/env-from-clipboard.sh sev SLACK_USER_TOKEN` (only for the check below; the server never reads it).
+7. **Check.** `cd apps/sev && npm run smoke:slack`. It only reads, against production, and must show only `ok` lines: the server has the Slack keys and the signing secret, Slack accepts the client id, secret and redirect URL, the signing secret in `.env` is the one on Vercel, and the user token has every scope. A `FIX` line says what to redo.
+8. **Glasses.** On Sev's phone page: **Connect Slack** > open the link in Safari > Allow. On the lens, tap `#inc-try`. A colleague writes `@Joshua ETA?` and the card is on the lens within a few seconds.
+
+Optional: `SLACK_TEST_CHANNEL=inc-try` in `apps/sev/.env` and `npm run smoke:slack-post` posts one harmless test message as you, to see how a post made through Sev looks.
 
 ## 1. Two local secrets
 
@@ -80,7 +98,7 @@ For the video: a second real person in the workspace (Support role) who agrees i
 ## 6. Slack app from the manifest
 
 1. https://api.slack.com/apps > **Create New App** > **From a manifest** > pick the workspace.
-2. Paste `apps/sev/slack-manifest.yml` (YAML tab), **but leave out the `event_subscriptions:` block** (the five lines from `event_subscriptions:` to `- message.groups`) for this first create: Slack checks the request URL at once, and the server can answer only after it has the signing secret. Next > Create.
+2. Paste `apps/sev/slack-manifest-step1.yml` (YAML tab): the full manifest without the `event_subscriptions:` block, for this first create. Slack checks the request URL at once, and the server can answer only after it has the signing secret. Next > Create.
 3. Basic Information > App Credentials: copy each value and run, in `apps/sev`:
    ```bash
    ../../scripts/env-from-clipboard.sh sev SLACK_CLIENT_ID
@@ -89,7 +107,7 @@ For the video: a second real person in the workspace (Support role) who agrees i
    ```
    Add the same three on Vercel (Sensitive) and redeploy.
 4. App Manifest (left menu) > paste the **whole** `slack-manifest.yml` > Save. Slack sends a signed `url_verification` to `https://headsup-sev.vercel.app/api/slack/events`; Event Subscriptions then shows **Verified**.
-5. Check from the Mac: `PUBLIC_URL=https://headsup-sev.vercel.app npm run smoke:slack-events` (a signed challenge answered within 3 s, an unsigned request refused). `PUBLIC_URL=https://headsup-sev.vercel.app npm run smoke:slack` checks the client id and secret.
+5. Check from the Mac: `npm run smoke:slack` (a signed challenge answered within 3 s, an unsigned request refused). `npm run smoke:slack` checks the client id and secret.
 
 What the manifest asks for, each for one thing: `channels:history`, `groups:history` (message events and one backfill of 15 from the incident channel you follow, public or private), `channels:read`, `groups:read` (your channels and their members, for the pick list and stakeholders), `users:read` (names), `chat:write` (post as you, after the confirm), `reactions:write` (the :eyes: from the menu). User scopes only: no bot user, no DM scope, no Socket Mode, no token rotation. User events `message.channels` and `message.groups` arrive only for channels you are in.
 
@@ -99,7 +117,7 @@ Slack only accepts `https` for redirect and request URLs, so Slack sign-in and e
 
 1. The app's OAuth & Permissions page > **Install to Workspace** > Allow.
 2. Copy the **User OAuth Token** (`xoxp-...`), then `../../scripts/env-from-clipboard.sh sev SLACK_USER_TOKEN`. Add `SLACK_TEST_CHANNEL=sev-test` to `.env`. Both are only for the smoke test; the server never reads them.
-3. `PUBLIC_URL=https://headsup-sev.vercel.app npm run smoke:slack`: the token's user and workspace, its scopes, the number of `inc-` channels you are in, and one message in `#sev-test`: "Sev smoke test: this checks that Sev can post as you in this channel. Safe to delete." Look in Slack whether a post through a user token carries an app label; the README says what you see.
+3. `npm run smoke:slack`: the token's user and workspace, its scopes, the number of `inc-` channels you are in, and one message in `#sev-test`: "Sev smoke test: this checks that Sev can post as you in this channel. Safe to delete." Look in Slack whether a post through a user token carries an app label; the README says what you see.
 
 ## 8. Google OAuth client "Sev server"
 

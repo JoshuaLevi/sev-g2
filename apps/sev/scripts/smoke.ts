@@ -1,6 +1,6 @@
-// npm run smoke:<slack|slack-events|claude|openrouter|google>: one harmless call per service
-// that proves the keys work. Prints what it learned, never a secret. The only write is
-// smoke:slack's single test message, and only when SLACK_TEST_CHANNEL is set.
+// npm run smoke:<slack|slack-post|claude|openrouter|google>: harmless calls per service that
+// prove the keys work. Prints what it learned, never a secret. smoke:slack only reads
+// (smoke:slack-events is the same); the only write is smoke:slack-post's single test message.
 import { existsSync } from 'node:fs'
 import { FAST_MODEL } from '@headsup/server/openrouter'
 import { storeFromEnv } from '@headsup/server/store'
@@ -11,9 +11,8 @@ import { appFileCount } from '../server/google/drive'
 import { createGoogleAuth, missingScopes as missingGoogle, scopeName, TOKEN_URL, type GoogleTokens } from '../server/google/oauth'
 import { createSealer, sealKey } from '../server/seal'
 import { createSlackApi } from '../server/slack/api'
-import { ACCESS_URL, missingScopes as missingSlack } from '../server/slack/oauth'
-import { slackSignature } from '../server/slack/verify'
 import { reviewWindow } from '../shared/slots'
+import { checkSlack, googleDeviceProblem } from './smoke-lib'
 
 if (existsSync('.env')) process.loadEnvFile('.env')
 const env = process.env
@@ -26,50 +25,30 @@ const say = (line: string) => console.log(line)
 /** The deployed URL when PUBLIC_URL is set, else the local server (as npm run server does). */
 const publicUrl = () => (env.PUBLIC_URL?.trim() || `http://localhost:${env.PORT?.trim() || '8796'}`).replace(/\/+$/, '')
 
-/** The Slack app's client id and secret, the user token's scopes, and one test message. */
-async function slack(): Promise<void> {
-  // A made-up code: Slack checks the client first, so invalid_code means id and secret are right.
-  const body = new URLSearchParams({ client_id: need('SLACK_CLIENT_ID'), client_secret: need('SLACK_CLIENT_SECRET'), code: 'smoke-test', redirect_uri: `${publicUrl()}/api/slack/callback` })
-  const answer = (await (await fetch(ACCESS_URL, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body.toString() })).json()) as { ok?: boolean; error?: string }
-  if (answer.error === 'invalid_code') say('ok   Slack app client id and secret are accepted')
-  else if (answer.error === 'invalid_client_id' || answer.error === 'bad_client_secret') throw new Error(`Slack refused the app credentials (${answer.error}): check SLACK_CLIENT_ID and SLACK_CLIENT_SECRET`)
-  else if (answer.error === 'bad_redirect_uri') throw new Error(`add ${publicUrl()}/api/slack/callback to the app's redirect URLs (OAuth & Permissions, or the manifest)`)
-  else say(`??   unexpected answer from oauth.v2.access: ${answer.error ?? 'ok'}`)
-  say(`ok   redirect URL the Slack app must list: ${publicUrl()}/api/slack/callback`)
+/** The deployed server smoke:slack checks: SEV_URL, by default production. */
+const sevUrl = () => (env.SEV_URL?.trim() || 'https://headsup-sev.vercel.app').replace(/\/+$/, '')
+const opt = (name: string): string | undefined => env[name]?.trim() || undefined
 
-  const token = env.SLACK_USER_TOKEN?.trim()
-  if (!token) return say('--   SLACK_USER_TOKEN is not set: install the app to the workspace, copy the User OAuth Token (SETUP.md step 3), then run this again')
-  const api = createSlackApi(token, fetch)
-  const me = await api.authTest()
-  say(`ok   user token works: ${me.user} in ${me.team}`)
-  const missing = missingSlack(me.scopes.join(','))
-  say(missing.length === 0 ? `ok   scopes: ${me.scopes.join(', ')}` : `FIX  the token lacks ${missing.join(', ')}: reinstall the app from the manifest (SETUP.md step 2)`)
-  const target = env.SLACK_TEST_CHANNEL?.trim().replace(/^#/, '')
-  if (!target) return say('--   SLACK_TEST_CHANNEL is not set: no test message posted')
-  const channels = await api.userChannels()
-  const channel = channels.find((c) => c.id === target || c.name === target)
-  if (!channel) throw new Error(`you are not a member of "${target}" (join it in Slack first)`)
-  const incident = channels.filter((c) => c.name.startsWith('inc-')).length
-  say(`ok   you are in ${channels.length} channel(s), ${incident} start with "inc-"`)
-  const posted = await api.postMessage(channel.id, 'Sev smoke test: this checks that Sev can post as you in this channel. Safe to delete.')
-  say(`ok   posted one test message in #${channel.name} as ${me.user} (ts ${posted.ts}); check in Slack whether it shows an app label`)
+/**
+ * Read-only, against the deployed server: it has the Slack keys, Slack accepts the app's client
+ * id, secret and redirect, the signing secret in .env is the server's, and the user token's
+ * scopes. Posts nothing.
+ */
+async function slack(): Promise<void> {
+  const lines = await checkSlack({ base: sevUrl(), clientId: opt('SLACK_CLIENT_ID'), clientSecret: opt('SLACK_CLIENT_SECRET'), signingSecret: opt('SLACK_SIGNING_SECRET'), userToken: opt('SLACK_USER_TOKEN'), fetch })
+  for (const l of lines) say(`${l.level.padEnd(4)} ${l.text}`)
+  if (lines.some((l) => l.level === 'FIX')) throw new Error('see the FIX lines above')
 }
 
-/** The deployed request URL: a signed url_verification answers the challenge within 3 s; an unsigned one is refused. */
-async function slackEvents(): Promise<void> {
-  const url = `${publicUrl()}/api/slack/events`
-  if (!url.startsWith('https://')) say('note PUBLIC_URL is not https: Slack itself only calls https request URLs')
-  const challenge = `smoke-${Date.now()}`
-  const raw = JSON.stringify({ token: 'smoke', challenge, type: 'url_verification' })
-  const timestamp = String(Math.floor(Date.now() / 1000))
-  const started = performance.now()
-  const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Slack-Request-Timestamp': timestamp, 'X-Slack-Signature': slackSignature(need('SLACK_SIGNING_SECRET'), timestamp, raw) }, body: raw })
-  const ms = Math.round(performance.now() - started)
-  const answer = (await response.json().catch(() => ({}))) as { challenge?: string }
-  if (response.status !== 200 || answer.challenge !== challenge) throw new Error(`${url} answered ${response.status} without the challenge (Deployment Protection on? SLACK_SIGNING_SECRET set on the server?)`)
-  say(`ok   signed url_verification answered in ${ms} ms${ms > 3000 ? ' (over 3 s: Slack would count this as failed)' : ''}`)
-  const unsigned = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: raw })
-  say(unsigned.status === 401 ? 'ok   an unsigned request is refused (401)' : `FIX  an unsigned request got ${unsigned.status}, expected 401`)
+/** The one write: a single harmless message in SLACK_TEST_CHANNEL, as the user, to see how it looks. */
+async function slackPost(): Promise<void> {
+  const api = createSlackApi(need('SLACK_USER_TOKEN'), fetch)
+  const me = await api.authTest()
+  const target = need('SLACK_TEST_CHANNEL').replace(/^#/, '')
+  const channel = (await api.userChannels()).find((c) => c.id === target || c.name === target)
+  if (!channel) throw new Error(`you are not a member of "${target}" (join it in Slack first)`)
+  const posted = await api.postMessage(channel.id, 'Sev smoke test: this checks that Sev can post as you in this channel. Safe to delete.')
+  say(`ok   posted one test message in #${channel.name} as ${me.user} (ts ${posted.ts}); look in Slack whether it shows an app label`)
 }
 
 /** One spoken sentence through Claude via OpenRouter: the model id, the time, the JSON. */
@@ -118,7 +97,13 @@ async function google(): Promise<void> {
     const who = `device ${deviceId.slice(0, 4)}...`
     const missing = missingGoogle(value.scope).map(scopeName)
     if (missing.length > 0) say(`FIX  ${who}: missing ${missing.join(', ')}: Connect Google again`)
-    const token = await auth.accessToken(deviceId)
+    let token: string | null
+    try {
+      token = await auth.accessToken(deviceId)
+    } catch (error: unknown) {
+      say(`FIX  ${googleDeviceProblem(error, who)}`)
+      continue
+    }
     if (!token) continue
     const window = reviewWindow({ now: Date.now(), busy: [] })
     if (window) say(await busyTimes(fetch, token, window.start, window.end, undefined).then((b) => `ok   ${who}: free/busy works, ${b.length} busy block(s) in the next three working days`, (e: unknown) => `FIX  ${who}: Calendar: ${describe(e)} (enable the Calendar API)`))
@@ -126,7 +111,7 @@ async function google(): Promise<void> {
   }
 }
 
-const checks: Record<string, () => Promise<void>> = { slack, 'slack-events': slackEvents, claude, openrouter, google }
+const checks: Record<string, () => Promise<void>> = { slack, 'slack-events': slack, 'slack-post': slackPost, claude, openrouter, google }
 const name = process.argv[2] ?? ''
 const check = checks[name]
 if (!check) {

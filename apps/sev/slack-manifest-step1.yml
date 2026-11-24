@@ -1,0 +1,36 @@
+# Step 1 of creating Sev's Slack app: slack-manifest.yml without the event subscription. Slack
+# checks the request URL as soon as it sees it, and the server can only answer once it has the
+# signing secret, so create the app with this file first, then paste slack-manifest.yml on the
+# App Manifest page (SETUP.md, Slack checklist). Kept identical otherwise by test/manifest.test.ts.
+#
+# Slack app manifest for Sev. Create the app at https://api.slack.com/apps > Create New App >
+# From a manifest > pick the workspace > paste this file (YAML). Replace headsup-sev.vercel.app
+# with your Vercel URL if the project has another name. SETUP.md step 2 walks through it.
+#
+# User scopes only: Sev reads the incident channels you follow and posts as you, after you
+# confirm on the lens. No bot user, no bot scopes, no DM scopes (im:history), no Socket Mode.
+# Events are user events, so they cover only channels you are a member of.
+_metadata:
+  major_version: 1
+  minor_version: 1
+display_information:
+  name: Sev
+  description: Incident updates in one tap or one sentence, from Even G2 smart glasses. Posts as you, only after you confirm.
+  long_description: "Sev is an incident session on Even G2 smart glasses that you open yourself. It follows one incident channel and shows the one thing that needs you: an overdue status update, a mention, a reply to your message, or a question from a stakeholder. One tap posts a default built from the incident state, or you speak one sentence and Claude puts it in your team's template. Every post shows its destination first and goes out as you. Sev never pages and never touches your systems."
+  background_color: "#1b1f1c"
+oauth_config:
+  redirect_urls:
+    - https://headsup-sev.vercel.app/api/slack/callback
+  scopes:
+    user:
+      - channels:history
+      - groups:history
+      - channels:read
+      - groups:read
+      - users:read
+      - chat:write
+      - reactions:write
+settings:
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+  token_rotation_enabled: false

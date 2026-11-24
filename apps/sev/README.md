@@ -39,7 +39,7 @@ Each claim names its code and a test; run it in `apps/sev` with the command show
 | Audio is never kept | `server/routes/device.ts` | audio is never kept | `npx vitest run -t "audio is never kept"` |
 | Hold to speak: listening after 400 ms, release finishes, a short hold does nothing | `src/app/controller.ts`, `packages/core/src/glasses/input.ts` | hold on the calm page; a short hold does nothing | `npx vitest run -t "hold on the calm page"` and `npx vitest run -t "a short hold does nothing"` |
 | Every lens page fits the display limits, live and DEMO | `src/screens/pages.ts` | fit the limits with long content | `npx vitest run -t "fit the limits with long content"` |
-| Slack events are answered within 3 s on Vercel | `server/slack/events.ts`, `scripts/smoke.ts` | NOT RUN YET: `npm run smoke:slack-events` once the Slack app exists | NOT RUN YET |
+| Slack events are answered within 3 s on Vercel | `server/slack/events.ts`, `scripts/smoke.ts` | NOT RUN YET: `npm run smoke:slack` once the Slack app exists | NOT RUN YET |
 | The live loop: mention to card, tap to Slack, double tap posts once | `scripts/measure-slack.ts` | NOT RUN YET: `npm run measure:slack` once the Slack app exists | NOT RUN YET |
 | Any Google account can connect for the postmortem and review | `server/google/oauth.ts` | NOT RUN YET: the External project is live and Google accepts its client (`npm run smoke:google`); a sign-in with a personal Gmail account has not run yet | NOT RUN YET |
 

@@ -5,6 +5,16 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
 
 const VERSION = 'v1'
 
+/** What a token sealed under another key says when this server tries to open it. */
+export const SEAL_MISMATCH = 'token sealed with a different SEV_TOKEN_KEY'
+
+/** The key on this server is not the key that sealed the token (GCM's tag does not match). */
+export class SealMismatch extends Error {
+  constructor() {
+    super(SEAL_MISMATCH)
+  }
+}
+
 export interface Sealer {
   seal(plain: string): string
   open(sealed: string): string
@@ -32,7 +42,11 @@ export function createSealer(key: Buffer, random: (n: number) => Buffer = random
       if (version !== VERSION || !iv || !tag || body === undefined) throw new Error('sealed token has an unknown format')
       const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(iv, 'base64url'))
       decipher.setAuthTag(Buffer.from(tag, 'base64url'))
-      return Buffer.concat([decipher.update(Buffer.from(body, 'base64url')), decipher.final()]).toString('utf8')
+      try {
+        return Buffer.concat([decipher.update(Buffer.from(body, 'base64url')), decipher.final()]).toString('utf8')
+      } catch {
+        throw new SealMismatch()
+      }
     },
   }
 }

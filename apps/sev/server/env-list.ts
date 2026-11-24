@@ -16,7 +16,7 @@ export const OPTIONAL_ENV: Readonly<Record<string, string>> = {
   SEV_README_URL: 'the home page links no README (an https link to it)',
   SEV_CLAUDE_MODEL: 'Claude Opus 5.5 (anthropic/claude-opus-5.5)',
   SLACK_USER_TOKEN: 'only for npm run smoke:slack: the User OAuth Token from the Slack app page',
-  SLACK_TEST_CHANNEL: 'only for npm run smoke:slack: the channel (id or name) it posts one test message to',
+  SLACK_TEST_CHANNEL: 'only for npm run smoke:slack-post: the channel (id or name) it posts one test message to',
   MEASURE_SENDER_TOKEN: 'only for npm run measure:slack: the second Slack account\'s user token for the Sev app',
   MEASURE_CHANNEL: 'only for npm run measure:slack: the test incident channel (default inc-try)',
   SEV_URL: 'only for npm run measure:slack: the server it measures (default https://headsup-sev.vercel.app)',
