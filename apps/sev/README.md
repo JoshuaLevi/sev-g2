@@ -81,14 +81,14 @@ Each interruption is a two-second glance and one tap, or one sentence you were g
 | --- | --- | --- |
 | Not connected | `Sev · not connected`, `Open the phone page, code K7M2QX` | tap checks again |
 | Pick | `Follow which incident?` and your `inc-` channels, newest first | ring or swipe moves, tap follows |
-| Notice | `-> #inc-edge-feed · as Joshua` and the one-line notice for the channel | `Post notice / No notice / Cancel` |
-| Calm | `#inc-edge-feed · Investigating · 23m`, `Next update 14:45 (in 4m)`, `Nothing needs you`, and a 128 px cadence ring: the lit arc empties over the cadence with the minutes left in the middle; when the update is due it turns into a disc with `0`, then a lit `LATE` disc | tap: post an update; menu: more |
+| Notice | `-> #inc-price-feed · as Joshua` and the one-line notice for the channel | `Post notice / No notice / Cancel` |
+| Calm | `#inc-price-feed · Investigating · 23m`, `Next update 14:45 (in 4m)`, `Nothing needs you`, and a 128 px cadence ring: the lit arc empties over the cadence with the minutes left in the middle; when the update is due it turns into a disc with `0`, then a lit `LATE` disc | tap: post an update; menu: more |
 | Quiet | after 15 s without input: `INC 23m` in the corner beside a 56 px cadence ring | any input shows everything |
 | Card | `Maya (Support) asks:`, `Customers asking, ETA?`, her initials tile, `▶ Still investigating. Next update 14:45.` | swipe: `On it, back in 10 min`, `Speak a reply`, `Skip`; tap chooses |
 | Update due | `Update due · last one 15m ago`, `▶ No change, still investigating. Next 15:00` | swipe: Speak, Identified, Mitigated, Monitoring, Resolved, Later (5 min) |
-| Confirm | `-> #inc-edge-feed · thread Maya · as Joshua`, every word that will be posted (never cut with `...`: a long draft shows as `Part 1/2 · swipe: rest`, and `▶ Post   Cancel` comes only on the last part), and whether it is a `Claude draft`, `Your words as heard` or a `Tap default` | before every post, no exceptions; only a tap confirms, and not in the first 700 ms after the card is on the lens |
+| Confirm | `-> #inc-price-feed · thread Maya · as Joshua`, every word that will be posted (never cut with `...`: a long draft shows as `Part 1/2 · swipe: rest`, and `▶ Post   Cancel` comes only on the last part), and whether it is a `Claude draft`, `Your words as heard` or a `Tap default` | before every post, no exceptions; only a tap confirms, and not in the first 700 ms after the card is on the lens |
 | Speak | hold on the calm, update or card page: `Listening... release to finish (15 s)`, then `Heard: ...`, then the Claude draft on the confirm card. Or the `Speak` option, then `Listening... tap to stop` | release (or a tap) or 15 s stops; a hold under 400 ms does nothing; silence says `Didn't catch that` |
-| Resolve | `Resolve #inc-edge-feed? 48m`, `Postmortem draft -> your Google Drive`, `Review -> your Calendar` | `Create both / Only resolve / Cancel` |
+| Resolve | `Resolve #inc-price-feed? 48m`, `Postmortem draft -> your Google Drive`, `Review -> your Calendar` | `Create both / Only resolve / Cancel` |
 | Resolved | `Doc + review posted in the channel`, `Review <day> 10:30 on your calendar`, `This incident's data is deleted` | tap: the next incident |
 
 After a post the lens shows a short ring and `Posted 14:31 · as Joshua`. If Slack refuses, the confirm card stays with Slack's words (`Not posted: Slack said ratelimited`) and a tap retries; the same idempotency key means a second tap never posts twice. A stale connection says so (`Server: no answer 20 s · retrying`, `Slack sign-in was revoked, connect Slack again`). The menu (tap, then hold) has: Post update / status, Speak update, Cadence 15 / 30 / 60, Skip this card, React :eyes:, Resolve incident, Switch channel, End without doc.
@@ -144,7 +144,7 @@ Sev never asks for Gmail, Tasks or full Drive access. Its Google project is its 
 
 ```
  Slack workspace                                Even G2  <-BLE->  Even app (iPhone)
-   #inc-edge-feed                                                  WebView: Sev lens + phone page
+   #inc-price-feed                                                 WebView: Sev lens + phone page
       |  Events API (user events,                                      |  every 3-5 s: GET /api/me/now
       |  message.channels / .groups)                                   |  device secret + access code
       v                                                                v

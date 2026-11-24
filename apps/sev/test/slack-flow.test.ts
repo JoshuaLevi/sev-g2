@@ -68,7 +68,7 @@ describe('the incident loop', () => {
   it('lists incident channels by prefix, newest first', async () => {
     const s = await following()
     const { channels } = (await (await s.get('/api/me/channels')).json()) as { channels: Array<{ name: string }> }
-    expect(channels.map((c) => c.name)).toEqual(['inc-edge-feed', 'inc-checkout'])
+    expect(channels.map((c) => c.name)).toEqual(['inc-price-feed', 'inc-checkout'])
     expect(form(s.http.to('users.conversations')[0])).toMatchObject({ types: 'public_channel,private_channel', exclude_archived: 'true' })
     expect(s.http.to('users.conversations')[0]!.headers.authorization).toBe(`Bearer ${USER_TOKEN}`)
   })

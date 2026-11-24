@@ -16,7 +16,7 @@ const LONG = 'Supercalifragilistic expialidocious message that keeps going well 
 const texts = (spec: ScreenSpec) => spec.containers.filter((c): c is TextSpec => c.kind === 'text' && !c.capture)
 const MISSING = /[░▓▀✓✔⏸⏱…]/
 const T0 = Date.UTC(2026, 10, 23, 13, 0, 0)
-const session: Session = { id: 's', teamId: 'T', channelId: 'C', channelName: 'inc-edge-feed-with-a-very-long-channel-name-indeed', userId: 'U', userName: 'Joshua Levi-Supercalifragilistic', status: 'investigating', startedAt: T0 - 23 * 60_000, cadenceMin: 15, lastUpdateAt: null, updateSnoozedUntil: null }
+const session: Session = { id: 's', teamId: 'T', channelId: 'C', channelName: 'inc-price-feed-with-a-very-long-channel-name-indeed', userId: 'U', userName: 'Joshua Levi-Supercalifragilistic', status: 'investigating', startedAt: T0 - 23 * 60_000, cadenceMin: 15, lastUpdateAt: null, updateSnoozedUntil: null }
 const h: Header = { session, due: T0 + 4 * 60_000, now: T0 }
 
 function checkFits(spec: ScreenSpec) {
@@ -45,7 +45,7 @@ const allPages = (demo: boolean): ScreenSpec[] => [
   cardPage(h, { id: 'msg:1.2', who: 'Maya (Support)', why: 'asks:', message: 'Customers asking, ETA?', option: 'Still investigating. Next update 14:45.', index: 0, count: 4, more: 0, fresh: LONG }, demo),
   updatePage(h, { title: LONG, option: LONG, index: 6, count: 7, fresh: '' }, demo),
   ...confirmParts(`${LONG} ${LONG}`).map((lines, part, all) => confirmPage({ kind: 'reply', dest: `-> #${session.channelName} · thread Maya · as ${session.userName}`, lines, part, parts: all.length, note: LONG, retry: false, choice: 1, busy: false }, demo)),
-  confirmPage({ kind: 'update', dest: '-> #inc-edge-feed · as Joshua', lines: confirmParts('Identified · Bad config on the price feed, rolling back · Next update 15:00')[0]!, part: 0, parts: 1, note: 'Claude draft · check before posting', retry: false, choice: 0, busy: true }, demo),
+  confirmPage({ kind: 'update', dest: '-> #inc-price-feed · as Joshua', lines: confirmParts('Identified · Bad config on the price feed, rolling back · Next update 15:00')[0]!, part: 0, parts: 1, note: 'Claude draft · check before posting', retry: false, choice: 0, busy: true }, demo),
   listenPage(`-> #${session.channelName} · update`, 15, demo),
   heardPage(LONG, demo),
   resolvePage({ channel: session.channelName, duration: '2h 05m', userName: session.userName, google: true, choice: 2, busy: false }, demo),
@@ -69,7 +69,7 @@ describe('lens pages', () => {
   it('the card: header dim, the message brightest, the sender tile beside the words, the default under it', () => {
     const page = cardPage(h, { id: 'msg:1.2', who: 'Maya (Support)', why: 'asks:', message: 'Customers asking, ETA?', option: 'Still investigating. Next update 14:45.', index: 0, count: 4, more: 2, fresh: '' }, false)
     const byName = Object.fromEntries(texts(page).map((t) => [t.name, t]))
-    expect(byName.head!.content).toBe('#inc-edge-feed-with-a-... · 23m · update in 4m')
+    expect(byName.head!.content).toBe('#inc-price-feed-with-a... · 23m · update in 4m')
     expect(byName.head!.brightness).toBe(2)
     expect(byName.msg!.content).toBe('Customers asking, ETA?')
     expect(byName.msg!.brightness).toBe(4)
@@ -83,9 +83,9 @@ describe('lens pages', () => {
   })
 
   it('the confirm card names the destination and "as" before every post', () => {
-    const page = confirmPage({ kind: 'reply', dest: '-> #inc-edge-feed · thread Maya · as Joshua', lines: confirmParts('Still investigating. Next update 14:45.')[0]!, part: 0, parts: 1, note: 'Tap default · no AI', retry: false, choice: 0, busy: false }, false)
+    const page = confirmPage({ kind: 'reply', dest: '-> #inc-price-feed · thread Maya · as Joshua', lines: confirmParts('Still investigating. Next update 14:45.')[0]!, part: 0, parts: 1, note: 'Tap default · no AI', retry: false, choice: 0, busy: false }, false)
     const byName = Object.fromEntries(texts(page).map((t) => [t.name, t.content]))
-    expect(byName.dest).toBe('-> #inc-edge-feed · thread Maya · as Joshua')
+    expect(byName.dest).toBe('-> #inc-price-feed · thread Maya · as Joshua')
     expect(byName.choice).toBe('▶ Post       Cancel')
   })
 
@@ -130,7 +130,7 @@ describe('lens pages', () => {
   it('channel rows fit the list limit in bytes', () => {
     const row = channelRowText({ id: 'C1', name: 'inc-édge-feed-ünïcode-'.repeat(5), isPrivate: true, created: T0 - 3 * 60_000 }, T0)
     expect(new TextEncoder().encode(row).length).toBeLessThanOrEqual(63)
-    expect(channelRowText({ id: 'C1', name: 'inc-edge-feed', isPrivate: false, created: T0 - 3 * 60_000 }, T0)).toBe('#inc-edge-feed · opened 3m ago')
+    expect(channelRowText({ id: 'C1', name: 'inc-price-feed', isPrivate: false, created: T0 - 3 * 60_000 }, T0)).toBe('#inc-price-feed · opened 3m ago')
   })
 })
 

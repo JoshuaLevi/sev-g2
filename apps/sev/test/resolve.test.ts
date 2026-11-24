@@ -72,7 +72,7 @@ describe('resolve', () => {
     const upload = s.http.to('upload/drive/v3/files')[0]!
     expect(upload.headers['content-type']).toMatch(/^multipart\/related; boundary=sev-/)
     expect(upload.body).toContain('"mimeType":"application/vnd.google-apps.document"')
-    expect(upload.body).toContain('Postmortem draft: #inc-edge-feed')
+    expect(upload.body).toContain('Postmortem draft: #inc-price-feed')
     expect(upload.body).toContain('To be written by the team in the review. Sev never guesses a cause.')
     expect(upload.headers.authorization).toBe(`Bearer ${ACCESS}`)
 
@@ -82,7 +82,7 @@ describe('resolve', () => {
     const insert = s.http.to('calendars/primary/events')[0]!
     expect(insert.url).toContain('sendUpdates=none')
     const event = s.http.json(insert)
-    expect(event).toMatchObject({ summary: 'Postmortem review: #inc-edge-feed', start: { dateTime: '2026-11-24T09:30:00.000Z' }, end: { dateTime: '2026-11-24T10:00:00.000Z' } })
+    expect(event).toMatchObject({ summary: 'Postmortem review: #inc-price-feed', start: { dateTime: '2026-11-24T09:30:00.000Z' }, end: { dateTime: '2026-11-24T10:00:00.000Z' } })
     expect('attendees' in event).toBe(false)
     expect(String(event.description)).toContain(DOC_URL)
 

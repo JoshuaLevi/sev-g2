@@ -11,7 +11,7 @@ const T0 = Date.UTC(2026, 10, 23, 13, 0, 0)
 const ts = (ms: number, n = 1) => `${Math.floor(ms / 1000)}.${String(n).padStart(6, '0')}`
 const MIN = 60_000
 
-const session = (o: Partial<Session> = {}): Session => ({ id: 's1', teamId: 'T1', channelId: 'C1', channelName: 'inc-edge-feed', userId: WEARER, userName: 'Joshua', status: 'investigating', startedAt: T0, cadenceMin: 15, lastUpdateAt: null, updateSnoozedUntil: null, ...o })
+const session = (o: Partial<Session> = {}): Session => ({ id: 's1', teamId: 'T1', channelId: 'C1', channelName: 'inc-price-feed', userId: WEARER, userName: 'Joshua', status: 'investigating', startedAt: T0, cadenceMin: 15, lastUpdateAt: null, updateSnoozedUntil: null, ...o })
 const msg = (at: number, user: string, text: string, o: Partial<StoredMessage> = {}): StoredMessage => ({ ts: ts(at), user, text, threadTs: null, parentUser: null, expiresAt: T0 + MESSAGE_TTL_MS, ...o })
 const input = (messages: StoredMessage[], o: Partial<RuleInput> = {}): RuleInput => ({ session: session(), messages, stakeholders: [{ userId: MAYA, name: 'Maya', role: 'Support' }], skipped: new Set(), now: T0 + 5 * MIN, ...o })
 

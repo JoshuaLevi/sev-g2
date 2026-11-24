@@ -40,7 +40,7 @@ export function createDemoBackend(now: () => number, wait: (ms: number) => Promi
   let openedAt = now()
 
   const channels: ChannelRow[] = [
-    { id: 'C0DEMOFEED', name: 'inc-edge-feed', isPrivate: false, created: now() - 3 * MINUTE },
+    { id: 'C0DEMOFEED', name: 'inc-price-feed', isPrivate: false, created: now() - 3 * MINUTE },
     { id: 'G0DEMOPAY1', name: 'inc-checkout', isPrivate: true, created: now() - 2 * 60 * MINUTE },
   ]
 

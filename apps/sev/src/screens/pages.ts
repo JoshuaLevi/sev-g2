@@ -51,7 +51,7 @@ export function setupPage(title: string, one: string, two: string, demo: boolean
   ])
 }
 
-/** "#inc-edge-feed · opened 3m ago", trimmed to the list's 63 bytes. */
+/** "#inc-price-feed · opened 3m ago", trimmed to the list's 63 bytes. */
 export function channelRowText(c: ChannelRow, now: number): string {
   const when = c.created > 0 ? `opened ${ago(c.created, now).replace(' min', 'm').replace(' h', 'h').replace(' d', 'd')}` : ''
   return fitBytes(lensText([`#${c.name}`, c.isPrivate ? 'private' : '', when].filter(Boolean).join(' · ')), 63)
@@ -92,7 +92,7 @@ export interface Header {
   readonly now: number
 }
 
-/** "#inc-edge-feed · 23m · update in 4m" */
+/** "#inc-price-feed · 23m · update in 4m" */
 export function headerText(h: Header, demo: boolean): string {
   const due = h.due === null ? '' : ` · update ${dueWords(h.due, h.now)}`
   return demoLabel(`#${chan(h.session.channelName)} · ${elapsed(h.session.startedAt, h.now)}${due}`, demo)
@@ -245,7 +245,7 @@ export function confirmParts(text: string): string[][] {
 
 export interface ConfirmText {
   readonly kind: string
-  /** "-> #inc-edge-feed · thread Maya · as Joshua" */
+  /** "-> #inc-price-feed · thread Maya · as Joshua" */
   readonly dest: string
   /** This part's lines (confirmParts), shown as they are. */
   readonly lines: readonly string[]

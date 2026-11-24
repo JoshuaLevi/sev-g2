@@ -8,7 +8,7 @@ import { DEFAULT_TEMPLATE, lensDraft, renderReply, renderUpdate, templateProblem
 
 const T0 = Date.UTC(2026, 10, 23, 13, 30, 0) // 14:30 in Amsterdam
 const TZ = 'Europe/Amsterdam'
-const session = (o: Partial<Session> = {}): Session => ({ id: 's1', teamId: 'T1', channelId: 'C1', channelName: 'inc-edge-feed', userId: 'U1', userName: 'Joshua', status: 'investigating', startedAt: T0 - 23 * 60_000, cadenceMin: 15, lastUpdateAt: null, updateSnoozedUntil: null, ...o })
+const session = (o: Partial<Session> = {}): Session => ({ id: 's1', teamId: 'T1', channelId: 'C1', channelName: 'inc-price-feed', userId: 'U1', userName: 'Joshua', status: 'investigating', startedAt: T0 - 23 * 60_000, cadenceMin: 15, lastUpdateAt: null, updateSnoozedUntil: null, ...o })
 const card: Card = { id: 'msg:1.1', kind: 'question', ts: '1.1', threadTs: '1.1', user: 'U2', text: 'ETA?', at: T0 }
 
 describe('smart defaults', () => {

@@ -55,7 +55,7 @@ export const oauthAccess = { ok: true, app_id: 'A0SEVAPP01', authed_user: { id: 
 export const user = (id: string, display: string) => ({ ok: true, user: { id, name: display.toLowerCase(), real_name: display, deleted: false, is_bot: false, tz: 'Europe/Amsterdam', profile: { display_name: display, real_name: display } } })
 
 export const channelList = { ok: true, channels: [
-  { id: CHANNEL, name: 'inc-edge-feed', is_channel: true, is_private: false, is_archived: false, created: 1732370000 },
+  { id: CHANNEL, name: 'inc-price-feed', is_channel: true, is_private: false, is_archived: false, created: 1732370000 },
   { id: 'G0INCCHECK', name: 'inc-checkout', is_channel: true, is_private: true, is_archived: false, created: 1732300000 },
   { id: OTHER_CHANNEL, name: 'random', is_channel: true, is_private: false, is_archived: false, created: 1700000000 },
 ], response_metadata: { next_cursor: '' } }
