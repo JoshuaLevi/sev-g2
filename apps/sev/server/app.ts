@@ -8,6 +8,7 @@ import { realFetch, type Fetch } from './fetch'
 import { homePage } from './home-page'
 import { PRIVACY_PATH, privacyPage } from './privacy-page'
 import { sealKey } from './seal'
+import { SUPPORT_PATH, supportPage } from './support-page'
 import { deviceRoutes } from './routes/device'
 import { publicRoutes } from './routes/public'
 import { createServices, type Services } from './services'
@@ -32,6 +33,7 @@ export function createApp(deps: ServerDeps): Hono<{ Variables: DeviceVars }> & {
   app.get('/api/health', async (c) => c.json({ ok: true, app: 'sev', access: gate.health(), slack: services.slack ? 'ready' : 'off', events: services.signingSecret ? 'ready' : 'off', google: services.google ? 'ready' : 'off', ai: services.ai ? 'ready' : 'off', aiBudget: await services.aiBudget() }))
   app.get('/', (c) => c.html(homePage(deps.env.SEV_README_URL?.trim() || null)))
   app.get(PRIVACY_PATH, (c) => c.html(privacyPage({ encrypted: sealKey(deps.env.SEV_TOKEN_KEY).key !== null, contact: deps.env.PRIVACY_CONTACT?.trim() || null })))
+  app.get(SUPPORT_PATH, (c) => c.html(supportPage({ supportUrl: deps.env.SEV_SUPPORT_URL })))
   app.post('/api/devices', limitNewDevices(deps.store, deps.now), async (c) => c.json(await pairing.register(deps.now())))
   app.route('/', publicRoutes({ services, pairing, now: deps.now, log }))
   app.use('/api/me/*', requireDevice(pairing))

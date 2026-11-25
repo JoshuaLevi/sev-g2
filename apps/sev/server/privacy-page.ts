@@ -67,6 +67,7 @@ export function privacyPage(facts: PrivacyFacts): string {
 <p>No data is sold or used for ads or analytics, and it is not used to train any model. ${APP_NAME} never touches your systems: no rollback, deploy or paging.</p>
 
 <h2>Disconnect and delete</h2>
-<p>On the phone page: <strong>Disconnect Slack</strong>, <strong>Disconnect Google</strong>, or <strong>Delete my data</strong> (your sign-ins, sessions, settings and tap records, all at once). You can also remove ${APP_NAME}'s access at Google (https://myaccount.google.com/permissions) and in Slack (your workspace's app management). Questions: ${contact}.</p>`,
+<p>On the phone page: <strong>Disconnect Slack</strong>, <strong>Disconnect Google</strong>, or <strong>Delete my data</strong> (your sign-ins, sessions, settings and tap records, all at once). You can also remove ${APP_NAME}'s access at Google (https://myaccount.google.com/permissions) and in Slack (your workspace's app management). Questions: ${contact}.</p>
+<p><a href="/">Set up ${APP_NAME}</a> · <a href="/support">Support</a></p>`,
   )
 }

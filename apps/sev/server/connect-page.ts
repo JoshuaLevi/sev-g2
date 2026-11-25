@@ -22,7 +22,11 @@ h1{font-size:22px;margin:0 0 8px}p{margin:8px 0;color:var(--muted)}
 input{width:100%;box-sizing:border-box;font:600 26px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.2em;text-transform:uppercase;padding:12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--text)}
 button{margin-top:14px;width:100%;font:600 16px system-ui;padding:12px;border-radius:10px;border:0;background:var(--accent);color:#fff}
 @media (prefers-color-scheme: dark){button{color:#0f2418}}
-ul{color:var(--muted);padding-left:20px}
+ul,ol{color:var(--muted);padding-left:20px}
+h2{font-size:18px;margin:22px 0 6px}li{margin:4px 0}
+dt{font-weight:600;margin:14px 0 2px}dd{margin:0;color:var(--muted)}
+code{font:14px ui-monospace,Menlo,monospace;overflow-wrap:anywhere}a{color:var(--accent);overflow-wrap:anywhere}
+.slot{border:1px dashed var(--line);border-radius:10px;padding:12px 14px}
 </style></head><body><main><div class="card">${body}</div></main></body></html>`
 }
 
