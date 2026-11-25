@@ -229,7 +229,7 @@ describe('safe confirm (one pattern on every confirm card)', () => {
   })
 })
 
-describe('the card under your finger', () => {
+describe('the card being read stays put', () => {
   it('a higher card that arrives while you swipe waits; after 10 s without input it shows', async () => {
     const h = harness()
     await h.controller.boot()
@@ -273,7 +273,7 @@ describe('hold to speak', () => {
     expect(h.screen().name).toBe('calm')
     await h.advance(HOLD_SHOW_MS + 50)
     expect(h.screen().name).toBe('listen')
-    expect(h.text('title')).toBe(`Listening... release to finish (${LISTEN_S} s)`)
+    expect(h.text('title')).toBe(`Listening... let go when done (${LISTEN_S} s)`)
     expect(h.text('hint')).toBe('release = done')
     await h.input(holdEnd)
     await h.advance(1500)

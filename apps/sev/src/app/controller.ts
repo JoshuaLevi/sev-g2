@@ -29,7 +29,7 @@ export const LISTEN_S = 15
 export const HOLD_SHOW_MS = 400
 /** Without an answer for this long, the lens says the server is not answering. */
 export const STALE_MS = 15_000
-/** A card stays under the wearer's finger until this long without input (and at least this long on screen). */
+/** A card being read stays on the lens until this long without input (and at least this long on screen). */
 export const HOLD_MS = 10_000
 /** A confirm card ignores taps this long after it appears: a post goes out as the wearer. */
 export const ARM_MS = 700
@@ -73,7 +73,7 @@ interface ListenState {
   readonly card: CardView | null
   readonly startedAt: number
   readonly dest: string
-  /** Started by a hold: release finishes it. */
+  /** Started by a hold: letting go finishes it. */
   readonly held: boolean
 }
 
@@ -497,7 +497,7 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
   }
 
   /**
-   * The card under the wearer's finger stays put: while they swiped or tapped in the last 10 s,
+   * The card being read stays put: while they swiped or tapped in the last 10 s,
    * or the card is on the lens for less than 10 s, a different card (even a higher one, such
    * as the update falling due) waits and only shows in the dots line. Post, Skip, or 10 s
    * without input let it through.
@@ -566,7 +566,7 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
       const options = cardOptions(card)
       const o = options[option] ?? options[0]
       const who = `${card.name ?? 'Someone'}${card.role ? ` (${card.role})` : ''}`
-      // A card that waits behind the one under your finger counts in the dots line.
+      // A card that waits behind the one being read counts in the dots line.
       const next = view?.card ?? null
       const waiting = next && next.id !== card.id ? (view?.more ?? 0) + 1 : (view?.more ?? 0)
       const due = next?.kind === 'update' ? ' · update due' : ''

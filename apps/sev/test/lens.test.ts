@@ -145,7 +145,7 @@ describe('the confirm card shows every word it posts', () => {
     'averyveryverylongwordwithoutanyspacesthatdoesnotfitononelensline at all',
   ]
 
-  it('every eval draft and the longest drafts are shown whole: no "..." and no word lost', () => {
+  it('every eval draft and the longest drafts keep every word: no "..." and no word lost', () => {
     for (const text of drafts) {
       const parts = confirmParts(text)
       const max = charsFor(576)

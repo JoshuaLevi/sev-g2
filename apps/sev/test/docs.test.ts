@@ -1,4 +1,4 @@
-// The README's "Claims and proof" table must match the code: every named file exists, and
+// The README's promises table must match the code: every named file exists, and
 // every `npx vitest run -t "<pattern>"` finds a real test, so a judge's command never runs zero tests.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -6,16 +6,16 @@ import { describe, expect, it } from 'vitest'
 
 const APP = resolve(import.meta.dirname, '..')
 const readme = readFileSync(resolve(APP, 'README.md'), 'utf8')
-const section = readme.split('## Claims and proof')[1]?.split('\n## ')[0] ?? ''
-const rows = section.split('\n').filter((l) => l.startsWith('| ') && !l.startsWith('| Claim') && !l.startsWith('| ---'))
+const section = readme.split('## What Sev promises, and the test for each')[1]?.split('\n## ')[0] ?? ''
+const rows = section.split('\n').filter((l) => l.startsWith('| ') && !l.startsWith('| Promise') && !l.startsWith('| ---'))
 
 /** Every static it('...') title in the test files. */
 const titles = readdirSync(resolve(APP, 'test'))
   .filter((f) => f.endsWith('.test.ts'))
   .flatMap((f) => [...readFileSync(resolve(APP, 'test', f), 'utf8').matchAll(/\bit\(\s*(['"])((?:\\.|(?!\1).)*)\1/g)].map((m) => m[2]!.replace(/\\(['"])/g, '$1')))
 
-describe('README claims and proof', () => {
-  it('has a row per claim', () => {
+describe('README promises table', () => {
+  it('has a row per promise', () => {
     expect(rows.length).toBeGreaterThanOrEqual(9)
   })
 
@@ -30,7 +30,7 @@ describe('README claims and proof', () => {
     }
   })
 
-  it('a claim without a passing local test says NOT RUN YET', () => {
-    for (const row of rows) if (!row.includes('-t "')) expect(row, row).toContain('NOT RUN YET')
+  it('a promise without a passing local test says live run pending', () => {
+    for (const row of rows) if (!row.includes('-t "')) expect(row, row).toContain('live run pending')
   })
 })

@@ -74,7 +74,7 @@ if (!demo && params.get('phone') === '1') mountPhone(httpBackend(lazyApi(() => c
 else
   void startShell({
     prefix: LOG_PREFIX,
-    // Hold and speak, release to finish (a hold right after a tap stays the system menu).
+    // Hold and speak, let go when done (a hold right after a tap stays the system menu).
     holds: true,
     pace: { priority: ['msg', 'opt', 'body', 'title', 'choice', 'state', 'head', 'next', 'who', 'dots', 'note', 'fresh', 'corner', 'dest', 'hint'] },
     create: async (ctx) => {

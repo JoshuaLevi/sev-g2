@@ -22,7 +22,7 @@ scripts/env-from-clipboard.sh sev <VARIABLE>
 
 ## Slack checklist (Joshua, about 10 minutes)
 
-Everything else is in place: Sev runs on https://headsup-sev.vercel.app with Google, Claude and the access code. Only Slack is missing. Commands run from the repo root; none shows a secret. Sev's Slack app has no bot: it acts with the user token of whoever connects, so there is no bot token to copy.
+Everything else is in place: Sev runs on https://headsup-sev.vercel.app with Google, Claude and the access code. Only Slack is missing. Run these in the repo root; none shows a secret. Sev's Slack app has no bot: it acts with the user token of whoever connects, so there is no bot token to copy.
 
 1. **Workspace.** https://slack.com/get-started#/createnew > your email > the code from the mail > name it `Forgewise`. Create the channel `inc-price-feed` and join it (the same channel the DEMO, the README and the film show). Invite the colleague who agreed to be filmed.
 2. **App, step 1.** `pbcopy < apps/sev/slack-manifest-step1.yml`, then https://api.slack.com/apps?new_app=1 > **From a manifest** > `Forgewise` > Next > tab **YAML** > select all, paste > Next > **Create**.

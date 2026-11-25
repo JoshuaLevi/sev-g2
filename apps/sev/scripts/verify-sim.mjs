@@ -88,7 +88,7 @@ async function main() {
     // The made-up update falls due 30 s after the session opened.
     await step(null, 'update ', 45_000)
     await shot('07-update-due')
-    // Hold to speak: press, the listening page after 400 ms, release to finish.
+    // Hold to speak: press, the listening page after 400 ms, let go when done.
     await step('long_press', 'listen ')
     await shot('08-hold-to-speak', 300)
     await step('long_press_release', 'heard ')

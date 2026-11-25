@@ -11,25 +11,25 @@ Folder `apps/sev`, package id `ai.forgewise.sev`, made by Forgewise. Heads Up ha
 - **Track 1, Messaging & News: Slack** (main track). Sev reads the incident channel you follow through the Slack Events API and posts your updates and replies with your own user token.
 - **Track 4, AI Assistants & Work: Claude, Google Drive, Google Calendar.** Claude (via OpenRouter) formats a spoken update and writes the postmortem summary; the draft goes to Drive; the review slot goes to Calendar.
 
-## For judges
+## Judging map
 
-| Criterion (weight) | Where to look |
-| --- | --- |
-| Usefulness on G2 (30%) | [The moment](#the-moment): on call away from the desk, on the call, while sharing your screen. [Which card comes first](#which-card-comes-first): one thing at a time, by fixed rules. The cadence ring on the calm and quiet pages answers "do I owe an update?" at a glance. |
-| Read and write (25%) | Read: Slack Events API to the card (`server/slack/events.ts`, `shared/rules.ts`). Write: your reply or update posted as you with `chat.postMessage` after the confirm (`server/incidents.ts`); at resolve a Google Doc in Drive and an event in Calendar (`server/google/`). Claude via OpenRouter turns one spoken sentence into the team template (`server/claude/format.ts`). |
-| Technical execution (20%) | `npm test` in `apps/sev`: 156 tests (Slack signatures with Slack's own test vector, events in Slack's documented payloads, two taps at once post once, the eval set, every lens page against the display limits). `npm run verify:sim` walks a whole incident in the simulator. [Measured](#measured): the live numbers and how they were taken. |
-| UX for display and voice (15%) | [What is on the lens](#what-is-on-the-lens): one card, the default under it, a 128 px ring that empties over the update cadence, brightness for hierarchy, a 15 s quiet page. Voice: one sentence, `Heard: ...`, then Claude's draft on the confirm card; silence says `Didn't catch that`. |
-| Business potential and safety (10%) | [Safety and privacy](#safety-and-privacy): every post confirmed with destination and "as <name>", taps ignored for 700 ms after a confirm card appears, only your own words to Claude unless a Slack workspace admin (checked with Slack) allows channel text, data deleted at resolve, never touches your systems. For on-call rotations on plain Slack, next to incident.io or Rootly or without them. |
+| Criterion | Weight | Where Sev answers it |
+| --- | --- | --- |
+| Usefulness on G2 | 30% | On call away from the desk, on the call, while sharing your screen ([The moment](#the-moment)). One thing at a time, by fixed rules ([Which card comes first](#which-card-comes-first)). The cadence ring on the calm and quiet pages answers "do I owe an update?" at a glance. |
+| Read and write | 25% | Read: Slack Events API to the card (`server/slack/events.ts`, `shared/rules.ts`). Write: your reply or update posted as you with `chat.postMessage` after the confirm (`server/incidents.ts`); at resolve a Google Doc in Drive and an event in Calendar (`server/google/`). Claude via OpenRouter turns one spoken sentence into the team template (`server/claude/format.ts`). |
+| Technical execution | 20% | `npm test` in `apps/sev`: 156 tests (Slack signatures with Slack's own test vector, events in Slack's documented payloads, two taps at once post once, the eval set, every lens page against the display limits). `npm run verify:sim` walks a whole incident in the simulator. The live numbers and how they were taken: [Measured](#measured). |
+| UX for display and voice | 15% | One card, the default under it, a 128 px ring that empties over the update cadence, brightness for hierarchy, a 15 s quiet page ([What is on the lens](#what-is-on-the-lens)). Voice: one sentence, `Heard: ...`, then Claude's draft on the confirm card; silence says `Didn't catch that`. |
+| Business potential and safety | 10% | Every post confirmed with destination and "as <name>", taps ignored for 700 ms after a confirm card appears, only your own words to Claude unless a Slack workspace admin (checked with Slack) allows channel text, data deleted at resolve, never touches your systems ([Safety and privacy](#safety-and-privacy)). For on-call rotations on plain Slack, next to incident.io or Rootly or without them. |
 
-## Claims and proof
+## What Sev promises, and the test for each
 
-Each claim names its code and a test; run it in `apps/sev` with the command shown. `test/docs.test.ts` fails when a command here would find no test or a file does not exist.
+Each row points to the code and to one test you can run in `apps/sev` with the command shown; `test/docs.test.ts` fails when a command finds no test or a file is missing.
 
-| Claim | Code | Test | Run |
+| Promise | Where in the code | Test that fails if it breaks | Command |
 | --- | --- | --- | --- |
 | Nothing posts without a confirm card, and a tap in its first 700 ms on the lens does not count | `src/app/controller.ts` | a tap within 700 ms of a confirm card is ignored | `npx vitest run -t "a tap within 700 ms of a confirm card is ignored"` |
 | Every confirm card names the destination and "as <name>" | `src/screens/pages.ts` | every confirm card names the destination | `npx vitest run -t "every confirm card names the destination"` |
-| You never post a word you did not see: no "...", Post only on the last part | `src/screens/pages.ts` | every eval draft and the longest drafts are shown whole; a draft longer than the card shows in parts | `npx vitest run -t "every eval draft and the longest drafts are shown whole"` and `npx vitest run -t "a draft longer than the card shows in parts"` |
+| You never post a word you did not see: no "...", Post only on the last part | `src/screens/pages.ts` | every eval draft and the longest drafts keep every word; a draft longer than the card shows in parts | `npx vitest run -t "every eval draft and the longest drafts keep every word"` and `npx vitest run -t "a draft longer than the card shows in parts"` |
 | A double tap, or two taps at the same moment, posts once | `server/incidents.ts`, `packages/server/src/once.ts` | two taps at the same moment with one key post once | `npx vitest run -t "two taps at the same moment with one key post once"` |
 | Channel text reaches Claude only when a Slack workspace admin or owner allows it, checked with `users.info` | `server/incidents.ts`, `server/claude/postmortem.ts` | the admin switch for channel text needs a Slack workspace admin; includes channel text only with the admin switch on | `npx vitest run -t "the admin switch for channel text needs a Slack workspace admin"` and `npx vitest run -t "includes channel text only with the admin switch on"` |
 | A number you did not say never posts: the draft falls back to your words | `server/claude/format.ts` | a number the speaker did not say | `npx vitest run -t "a number the speaker did not say"` |
@@ -37,11 +37,11 @@ Each claim names its code and a test; run it in `apps/sev` with the command show
 | A Slack retry stores a message once | `server/slack/events.ts` | store a followed channel message once | `npx vitest run -t "store a followed channel message once"` |
 | The incident's data is gone at resolve; Delete my data leaves nothing of the device | `server/incidents.ts`, `server/records.ts` | makes the doc from your own posts only; delete my data revokes the token | `npx vitest run -t "makes the doc from your own posts only"` and `npx vitest run -t "delete my data revokes the token"` |
 | Audio is never kept | `server/routes/device.ts` | audio is never kept | `npx vitest run -t "audio is never kept"` |
-| Hold to speak: listening after 400 ms, release finishes, a short hold does nothing | `src/app/controller.ts`, `packages/core/src/glasses/input.ts` | hold on the calm page; a short hold does nothing | `npx vitest run -t "hold on the calm page"` and `npx vitest run -t "a short hold does nothing"` |
+| Hold to speak: listening after 400 ms, letting go finishes, a short hold does nothing | `src/app/controller.ts`, `packages/core/src/glasses/input.ts` | hold on the calm page; a short hold does nothing | `npx vitest run -t "hold on the calm page"` and `npx vitest run -t "a short hold does nothing"` |
 | Every lens page fits the display limits, live and DEMO | `src/screens/pages.ts` | fit the limits with long content | `npx vitest run -t "fit the limits with long content"` |
-| Slack events are answered within 3 s on Vercel | `server/slack/events.ts`, `scripts/smoke.ts` | NOT RUN YET: `npm run smoke:slack` once the Slack app exists | NOT RUN YET |
-| The live loop: mention to card, tap to Slack, double tap posts once | `scripts/measure-slack.ts` | NOT RUN YET: `npm run measure:slack` once the Slack app exists | NOT RUN YET |
-| Any Google account can connect for the postmortem and review | `server/google/oauth.ts` | NOT RUN YET: the External project is live and Google accepts its client (`npm run smoke:google`); a sign-in with a personal Gmail account has not run yet | NOT RUN YET |
+| Slack events are answered within 3 s on Vercel | `server/slack/events.ts`, `scripts/smoke.ts` | live run pending: `npm run smoke:slack` once the Slack app exists | live run pending |
+| The live loop: mention to card, tap to Slack, double tap posts once | `scripts/measure-slack.ts` | live run pending: `npm run measure:slack` once the Slack app exists | live run pending |
+| Any Google account can connect for the postmortem and review | `server/google/oauth.ts` | live run pending: the External project is live and Google accepts its client (`npm run smoke:google`); a sign-in with a personal Gmail account is still to be tried | live run pending |
 
 ## Measured
 
@@ -50,9 +50,9 @@ Only numbers we measured; each row names its method and script.
 | What | Method | Runs | p50 | p95 | Cost |
 | --- | --- | --- | --- | --- | --- |
 | A spoken update formatted by Claude (Opus 5.5 via OpenRouter) | `npm run eval:claude`: 17 spoken updates, graded on status, next update time, words kept and nothing invented; output in `docs/measured/claude-eval.json` | 17 of 17 pass | 1.97 s | 2.51 s | about $0.005 per update (one call measured with OpenRouter's usage accounting: 925 prompt and 48 output tokens) |
-| Slack mention to card on the lens | `npm run measure:slack`: 10-20 mentions from a second Slack account, the card polled at the lens's own rhythm | not run yet: needs the live workspace | | | free |
-| Post tap to reply in Slack | the same runs | not run yet | | | free |
-| A double tap posts once | the same runs send every Post twice with one key; a unit test reproduces two taps at once | unit test passes; live not run yet | | | |
+| Slack mention to card on the lens | `npm run measure:slack`: 10-20 mentions from a second Slack account, the card polled at the lens's own rhythm | live run pending: needs the live workspace | | | free |
+| Post tap to reply in Slack | the same runs | live run pending | | | free |
+| A double tap posts once | the same runs send every Post twice with one key; a unit test reproduces two taps at once | unit test passes; live run pending | | | |
 
 The lens waits at most 6 s for Claude, then offers your words as spoken. An earlier eval run scored 16 of 17 on "about twenty minutes": the prompt now says an ETA is not a next-update time.
 
@@ -68,12 +68,11 @@ You open Sev when you are paged; it doesn't page you. Even Hub apps run only in 
 
 Each interruption is a two-second glance and one tap, or one sentence you were going to say on the call anyway.
 
-## Who it's for, and the path to launch
+## Users and rollout
 
-- **Who**: incident commanders and on-call engineers whose team runs incidents in plain Slack, with or without incident.io or Rootly next to it.
-- **Why not the phone**: during an incident your screen is shared on the call or your laptop is in your bag, and Slack on a phone is the whole channel, not the one thing that needs you.
-- **Path**: now, the Even Hub beta with one Slack app per workspace; next, a Slack App Directory listing that reads through an invited bot, so Sev only sees the channels you invite it to; then PagerDuty and Opsgenie, once Even Hub can bring an app to the front when a page arrives.
-- **Why it can ship**: Slack's API terms are met as they stand (no training on Slack data, no bulk export, the least data kept, installed by the workspace), the scopes are narrow, every post is confirmed, and an incident's data is deleted when you resolve it.
+Sev is for incident commanders and on-call engineers whose team runs incidents in plain Slack, with or without incident.io or Rootly next to it. During an incident your screen is shared on the call or your laptop is in your bag, and Slack on a phone shows the whole channel instead of the one thing that needs you.
+
+Rollout in three steps: the Even Hub beta with one Slack app per workspace; a Slack App Directory listing that reads through an invited bot, so Sev sees only the channels it is invited to; then PagerDuty and Opsgenie, once Even Hub can bring an app to the front when a page arrives. Slack's API terms are met as they stand (no training on Slack data, no bulk export, the least data kept, installed by the workspace), the scopes are narrow, every post is confirmed, and resolving deletes the incident's data.
 
 ## What is on the lens
 
@@ -86,8 +85,8 @@ Each interruption is a two-second glance and one tap, or one sentence you were g
 | Quiet | after 15 s without input: `INC 23m` in the corner beside a 56 px cadence ring | any input shows everything |
 | Card | `Maya (Support) asks:`, `Customers asking, ETA?`, her initials tile, `▶ Still investigating. Next update 14:45.` | swipe: `On it, back in 10 min.`, `Speak a reply`, `Skip`; tap chooses |
 | Update due | `Update due · last one 15m ago`, `▶ No change, still investigating. Next 15:00` | swipe: `Speak an update`, each later status (`Identified: Cause identified, working on the fix`, then Mitigated and Monitoring), `Resolved: close the incident`, `Later (5 min)` |
-| Confirm | `-> #inc-price-feed · thread Maya · as Joshua`, every word that will be posted (never cut with `...`: a long draft shows as `Part 1/2 · swipe: rest`, and `▶ Post   Cancel` comes only on the last part), and what it is: `Claude draft · check before posting`, `Your words as heard · <why>` or `Tap default · no AI` | before every post, no exceptions; only a tap confirms, and not in the first 700 ms after the card is on the lens |
-| Speak | hold on the calm, update or card page: `Listening... release to finish (15 s)`, then `Heard: ...`, then the Claude draft on the confirm card. Or the `Speak` option, then `Listening... tap to stop (15 s)` | release (or a tap) or 15 s stops; a hold under 400 ms does nothing; silence says `Didn't catch that` |
+| Confirm | `-> #inc-price-feed · thread Maya · as Joshua`, every word that will be posted (no word dropped and no `...`: a long draft shows as `Part 1/2 · swipe: rest`, and `▶ Post   Cancel` comes only on the last part), and what it is: `Claude draft · check before posting`, `Your words as heard · <why>` or `Tap default · no AI` | before every post, no exceptions; only a tap confirms, and not in the first 700 ms after the card is on the lens |
+| Speak | hold on the calm, update or card page: `Listening... let go when done (15 s)`, then `Heard: ...`, then the Claude draft on the confirm card. Or the `Speak` option, then `Listening... tap to stop (15 s)` | letting go (or a tap) or 15 s stops; a hold under 400 ms does nothing; silence says `Didn't catch that` |
 | Resolve | `Resolve #inc-price-feed? 48m`, `Postmortem draft -> your Google Drive`, `Review: first free 30 min -> your Calendar`, `-> #inc-price-feed · as Joshua: Resolved` | `Create both / Only resolve / Cancel` |
 | Resolved | `Resolved · 48m`, `Doc + review posted in the channel`, `Review <day> 10:30 on your calendar`, `This incident's data is deleted` | tap: the next incident |
 
@@ -104,7 +103,7 @@ Fixed rules, no AI (`shared/rules.ts`):
 
 A card goes away when you answer in its thread (Sev sees your own message), when you mention the asker in a top-level message after it, or when you tap Skip. Oldest first within each rank; `+2 waiting` says how many more.
 
-A card never moves under your finger. While you swiped or tapped in the last 10 s, or the card has been on the lens for less than 10 s, a newer card waits, even a higher one such as the update falling due; the dots line says `+1 waiting · update due`. It shows after you post, skip, or leave the lens alone for 10 s.
+The card you are reading stays put. If you swiped or tapped in the last 10 s, or the card arrived less than 10 s ago, a newer card waits, even a higher one such as the update falling due; the dots line says `+1 waiting · update due`. It shows after you post, skip, or leave the lens alone for 10 s.
 
 ## Try it in 2 minutes (simulator, no accounts)
 

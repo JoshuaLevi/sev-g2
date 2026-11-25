@@ -209,7 +209,7 @@ export function updatePage(h: Header, u: UpdateText, demo: boolean): ScreenSpec 
   )
 }
 
-/** Lines of the confirm body: the words to post are shown whole, never cut with "...". */
+/** Lines of the confirm body: every word to post is kept, never "...". */
 export const CONFIRM_LINES = 4
 
 /**
@@ -277,7 +277,7 @@ export function confirmPage(c: ConfirmText, demo: boolean): ScreenSpec {
 export function listenPage(dest: string, secondsLeft: number, demo: boolean, held = false): ScreenSpec {
   return page('listen', [
     line(1, 'dest', R[0], `${demo ? 'DEMO ' : ''}${dest}`, 2),
-    line(2, 'title', R[2], held ? `Listening... release to finish (${secondsLeft} s)` : `Listening... tap to stop (${secondsLeft} s)`, 4),
+    line(2, 'title', R[2], held ? `Listening... let go when done (${secondsLeft} s)` : `Listening... tap to stop (${secondsLeft} s)`, 4),
     line(3, 'try', R[3], 'Say it once, as you would on the call', 2),
     line(4, 'try2', R[4], '"found it, rolling back, next in fifteen"', 2),
     line(5, 'hint', R[6], held ? 'release = done' : 'tap = done', 1),
