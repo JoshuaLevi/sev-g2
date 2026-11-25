@@ -23,7 +23,8 @@
     "smoke:google": "tsx scripts/smoke.ts google",
     "eval:claude": "tsx scripts/eval-claude.ts",
     "measure:slack": "tsx scripts/measure-slack.ts",
-    "smoke:slack-post": "tsx scripts/smoke.ts slack-post"
+    "smoke:slack-post": "tsx scripts/smoke.ts slack-post",
+    "smoke:live": "tsx scripts/smoke-live.ts"
   },
   "dependencies": {
     "@headsup/core": "*",
