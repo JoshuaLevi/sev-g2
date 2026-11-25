@@ -14,7 +14,7 @@ interface Row {
   updated_at: string
 }
 
-/** An in-memory kv table spoken to through PostgREST URLs. `beforePatch` lets a test slip in a rival write. */
+/** An in-memory kv table spoken to through PostgREST URLs. `beforePatch` lets a test slip in a racing write. */
 function postgrest() {
   const rows = new Map<string, Row>()
   const calls: Array<{ method: string; url: string; prefer?: string }> = []
@@ -140,7 +140,7 @@ describe('supabase compare-and-swap', () => {
     const next = await store.update<number>('count', (n) => {
       if (first) {
         first = false
-        // A rival insert lands right after this read.
+        // A racing insert lands right after this read.
         db.rows.set('count', { key: 'count', value: 41, updated_at: nextStamp(null) })
       }
       return (n ?? 0) + 1
@@ -152,12 +152,12 @@ describe('supabase compare-and-swap', () => {
     const db = postgrest()
     const store = supabaseStore('https://p.supabase.co', 'SRK', 'kv_work', db.fetcher, noWait)
     await store.set('hot', 0)
-    const rival = () => {
+    const racing = () => {
       const row = db.rows.get('hot')!
       db.rows.set('hot', { ...row, updated_at: nextStamp(row.updated_at) })
-      db.hooks.beforePatch = rival
+      db.hooks.beforePatch = racing
     }
-    db.hooks.beforePatch = rival
+    db.hooks.beforePatch = racing
     await expect(store.update<number>('hot', (n) => (n ?? 0) + 1)).rejects.toBeInstanceOf(StoreBusyError)
   })
 
