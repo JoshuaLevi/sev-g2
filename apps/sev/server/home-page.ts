@@ -35,8 +35,8 @@ export function homePage(options: HomeOptions = {}): string {
 ${videoSlot}
 <ol>
 <li><strong>Install it from the Hub beta.</strong> ${APP_NAME} is in private beta on the Even Hub. With an invitation, open the Even app, go to Me &gt; Beta tester and install ${APP_NAME}.${support ? ` No invitation yet? Ask through the <a href="${SUPPORT_PATH}">support page</a>.` : ''}</li>
-<li><strong>Open it on the glasses.</strong> Choose ${APP_NAME} in the glasses menu. The first time, the lens says <code>${APP_NAME} · not connected</code> and <code>Open the phone page</code>.</li>
-<li><strong>Unlock it on the phone page.</strong> In the Even app, open ${APP_NAME}: its page on the phone is where you connect and set things up. Type the access code that came with your invitation under Access code and tap Unlock.</li>
+<li><strong>Open it on the glasses.</strong> Choose ${APP_NAME} in the glasses menu. The first time, the lens says <code>${APP_NAME} · access code needed</code> and <code>Enter the access code on the phone page</code>.</li>
+<li><strong>Unlock it on the phone page.</strong> In the Even app, open ${APP_NAME}: its page on the phone is where you connect and set things up. Type the access code that came with your invitation under Access code and tap Unlock. The lens then says <code>${APP_NAME} · not connected</code>, with a short code for the next step.</li>
 <li><strong>Connect Slack.</strong> Tap Connect Slack, open the link in Safari (the code is filled in), tap Continue to Slack and Allow. ${APP_NAME} asks only for your own user permissions: it reads the incident channel you follow, never your direct messages, and posts as you only after you confirm on the lens. Connect Google too if you want the postmortem draft in Drive and a review slot on your calendar.</li>
 <li><strong>Follow your incident.</strong> On the lens, tap your incident channel (names starting with <code>inc-</code>), then Post notice or No notice. When a colleague writes <code>@you ETA?</code>, the card is on the lens within seconds. Swipe to a reply, check <code>-&gt; #channel · as you</code>, and tap Post. Or hold the touchpad and say one sentence.</li>
 </ol>

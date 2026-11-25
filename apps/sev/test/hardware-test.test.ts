@@ -26,7 +26,7 @@ describe('hardware test sheet', () => {
   })
 
   it('expects only lens texts the app shows, and writes test posts only in #sev-test', () => {
-    for (const text of ['Sev · not connected', 'Follow which incident?', 'The microphone did not open', 'Use the tap defaults, or try again', 'Listening... let go when done', 'Heard: ', 'Posted', 'INC ']) {
+    for (const text of ['Sev · access code needed', 'Sev · not connected', 'Follow which incident?', 'The microphone did not open', 'Use the tap defaults, or try again', 'Listening... let go when done', 'Heard: ', 'Posted', 'INC ']) {
       expect(sheet, text).toContain(text.trim())
       expect(lensCode, text).toContain(text)
     }

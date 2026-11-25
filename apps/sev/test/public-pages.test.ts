@@ -45,7 +45,7 @@ describe('public pages', () => {
     const html = await (await s.app.request('/')).text()
     const steps = html.split('<h2 id="setup">Sev on your G2</h2>')[1]!.split('</ol>')[0]!
     expect([...steps.matchAll(/<li>/g)]).toHaveLength(5)
-    for (const words of ['Me &gt; Beta tester', 'Sev · not connected', 'Unlock', 'Connect Slack', 'Continue to Slack', 'inc-', 'Post notice or No notice', 'tap Post']) expect(steps, words).toContain(words)
+    for (const words of ['Me &gt; Beta tester', 'Sev · access code needed', 'Enter the access code on the phone page', 'Sev · not connected', 'Unlock', 'Connect Slack', 'Continue to Slack', 'inc-', 'Post notice or No notice', 'tap Post']) expect(steps, words).toContain(words)
     expect(html.indexOf('id="setup"')).toBeLessThan(html.indexOf('id="developers"'))
     expect(html).toContain('npm run smoke:live')
     expect(html).toContain('href="/support"')

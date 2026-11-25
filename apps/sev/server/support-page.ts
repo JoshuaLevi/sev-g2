@@ -24,8 +24,8 @@ const FAQ: ReadonlyArray<readonly [string, string]> = [
     `Even Hub apps run in the foreground only and get no alerts while closed, so ${APP_NAME} cannot wake up for an incident. Your pager, your phone or a colleague tells you first; then you open ${APP_NAME} on the glasses and pick the incident channel. It is an incident session, not a pager.`,
   ],
   [
-    `The lens says "${APP_NAME} · not connected".`,
-    `Open ${APP_NAME}'s phone page in the Even app. Type the access code you were given and tap Unlock, then tap Connect Slack, open the link in Safari (the code is filled in), tap Continue to Slack and Allow. The lens moves on by itself within a few seconds.`,
+    `The lens says "${APP_NAME} · access code needed" or "${APP_NAME} · not connected".`,
+    `Open ${APP_NAME}'s phone page in the Even app. "Access code needed": type the access code that came with your invitation and tap Unlock. "Not connected": tap Connect Slack, open the link in Safari (the code is filled in), tap Continue to Slack and Allow. The lens moves on by itself within a few seconds.`,
   ],
   [
     `The lens says "${APP_NAME} · connect Slack again".`,

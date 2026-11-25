@@ -9,8 +9,8 @@ Sev is an incident session on the Even Realities G2. You open it yourself when a
 Five steps from the Hub beta to the first card. The same steps, with the setup video once it is out, are on https://headsup-sev.vercel.app; the common questions are on https://headsup-sev.vercel.app/support.
 
 1. **Install it from the Hub beta.** With an invitation, open the Even app, go to Me > Beta tester and install Sev.
-2. **Open it on the glasses.** Choose Sev in the glasses menu. The first time, the lens says `Sev · not connected` and `Open the phone page`.
-3. **Unlock it on the phone page.** In the Even app, open Sev. Type the access code that came with your invitation under Access code and tap Unlock.
+2. **Open it on the glasses.** Choose Sev in the glasses menu. The first time, the lens says `Sev · access code needed` and `Enter the access code on the phone page`.
+3. **Unlock it on the phone page.** In the Even app, open Sev. Type the access code that came with your invitation under Access code and tap Unlock. The lens then says `Sev · not connected`, with a short code for the next step.
 4. **Connect Slack.** Tap Connect Slack, open the link in Safari (the code is filled in), tap Continue to Slack and Allow. Sev asks only for your own user permissions and posts as you only after you confirm on the lens. Connect Google too for the postmortem draft in Drive and the review slot on your calendar.
 5. **Follow your incident.** On the lens, tap your `inc-` channel, then `Post notice` or `No notice`. When a colleague writes `@you ETA?`, the card is on the lens within seconds: swipe to a reply, check `-> #channel · as you`, tap `Post`. Or hold the touchpad and say one sentence.
 

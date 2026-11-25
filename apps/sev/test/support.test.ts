@@ -21,7 +21,7 @@ describe('support page', () => {
     expect(res.status).toBe(200)
     expect(res.headers.get('content-type')).toMatch(/^text\/html/)
     const html = await res.text()
-    for (const words of ['<h1>Sev: support</h1>', 'foreground only', 'not a pager', 'Sev · not connected', 'Sev · connect Slack again', 'Unlock', 'Continue to Slack', 'inc-', 'stakeholder list', 'Not posted', 'No answer · may already be in Slack', 'never posts twice', 'Advanced, then Go to Sev', 'Your voice never confirms', 'Delete my data', 'href="/privacy"', 'href="/"']) {
+    for (const words of ['<h1>Sev: support</h1>', 'foreground only', 'not a pager', 'Sev · access code needed', 'Sev · not connected', 'Sev · connect Slack again', 'Unlock', 'Continue to Slack', 'inc-', 'stakeholder list', 'Not posted', 'No answer · may already be in Slack', 'never posts twice', 'Advanced, then Go to Sev', 'Your voice never confirms', 'Delete my data', 'href="/privacy"', 'href="/"']) {
       expect(html, words).toContain(words)
     }
     expect(html).not.toMatch(/\b20\d\d\b/)
@@ -33,7 +33,7 @@ describe('support page', () => {
     expect(html).toContain(`Didn&#39;t catch that`)
     expect(html).toContain(VOICE_BUDGET_USED_UP)
     const controller = readFileSync(resolve(APP, 'src/app/controller.ts'), 'utf8')
-    for (const lens of ['Sev · not connected', 'Sev · connect Slack again', 'No answer · may already be in Slack', 'Not posted: ']) expect(controller, lens).toContain(lens)
+    for (const lens of ['Sev · access code needed', 'Enter the access code on the phone page', 'Sev · not connected', 'Sev · connect Slack again', 'No answer · may already be in Slack', 'Not posted: ']) expect(controller, lens).toContain(lens)
     const phone = readFileSync(resolve(APP, 'src/phone/page.ts'), 'utf8')
     for (const label of ["'Unlock'", "'Connect Slack'", "'Delete my data'"]) expect(phone, label).toContain(label)
   })
