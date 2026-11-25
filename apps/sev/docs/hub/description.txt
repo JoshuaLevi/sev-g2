@@ -1,0 +1,7 @@
+An incident session for Slack on your glasses. You open Sev yourself when you are paged and pick the incident channel. From then on the lens shows only the one thing that needs you: the status update that is due, a message that mentions you, a reply under your message, or a stakeholder's question.
+
+One tap posts a default built from the incident's state. Or hold the touchpad and say one sentence: Claude puts it in your team's update template and the lens shows every word before it goes. Every post names the channel, the thread and "as you", and waits for a tap on Post. Your voice never confirms.
+
+When you resolve, a postmortem draft lands in your Google Drive and a review slot on your calendar, and the incident's messages are deleted. Only your own words go to Claude unless a Slack workspace admin allows channel text.
+
+Sev is not a pager: it runs while it is open on the glasses, and it never touches your systems. Connect Slack once on the phone page with the access code from your invitation.

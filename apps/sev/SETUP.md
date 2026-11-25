@@ -134,7 +134,7 @@ Done for our deployment: project `heads-up-sev`, External, In production, not ve
 
 1. `app.json` > `permissions` > `network.whitelist` already lists `https://headsup-sev.vercel.app` and `http://localhost:8796`.
 2. Raise `version` in `app.json`, then `VITE_API_URL=https://headsup-sev.vercel.app npm run pack` makes `sev.ehpk`.
-3. The first upload made package `ai.forgewise.sev` (fixed since) in the Even Hub portal. A new version needs no portal: `npx evenhub upload sev.ehpk -m "<what changed>"`, then `npx evenhub promote <version> --to beta --package-id ai.forgewise.sev`.
+3. The first upload made package `ai.forgewise.sev` (fixed since) in the Even Hub portal. A new version needs no portal: `npx evenhub upload sev.ehpk -m "<what changed>"`, then `npx evenhub promote <version> --to beta --package-id ai.forgewise.sev`. The store listing (texts, screenshots, icon, privacy answers): [docs/hub-listing.md](docs/hub-listing.md), checked by `npm run check:listing`.
 4. On the phone page: the access code > Unlock, **Connect Slack** (open the link in Safari, Allow), **Connect Google**, then set the stakeholders (Choose people > `#inc-price-feed` > Add Maya as Support) and the template.
 
 ## The Slack loop, end to end (the go/no-go check)

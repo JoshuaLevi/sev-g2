@@ -25,7 +25,8 @@
     "measure:slack": "tsx scripts/measure-slack.ts",
     "smoke:slack-post": "tsx scripts/smoke.ts slack-post",
     "smoke:live": "tsx scripts/smoke-live.ts",
-    "shot:pages": "node scripts/page-shots.mjs"
+    "shot:pages": "node scripts/page-shots.mjs",
+    "check:listing": "node scripts/check-listing.mjs"
   },
   "dependencies": {
     "@headsup/core": "*",
