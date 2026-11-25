@@ -4,6 +4,18 @@
 
 Sev is an incident session on the Even Realities G2. You open it yourself when an incident is already running ("open Sev"), pick the incident channel in Slack, and from then on the lens shows only the one thing that needs you: the status update that is due, a mention, a reply under your message, or a question from a stakeholder. One tap posts a default built from the incident state. Or you say one sentence, out loud, and Claude puts it in your team's update template. Every post shows where it goes before it goes, and goes out as you. When you resolve, a postmortem draft lands in Google Drive and a review slot on your calendar.
 
+## Sev on your G2
+
+Five steps from the Hub beta to the first card. The same steps, with the setup video once it is out, are on https://headsup-sev.vercel.app; the common questions are on https://headsup-sev.vercel.app/support.
+
+1. **Install it from the Hub beta.** With an invitation, open the Even app, go to Me > Beta tester and install Sev.
+2. **Open it on the glasses.** Choose Sev in the glasses menu. The first time, the lens says `Sev · not connected` and `Open the phone page`.
+3. **Unlock it on the phone page.** In the Even app, open Sev. Type the access code that came with your invitation under Access code and tap Unlock.
+4. **Connect Slack.** Tap Connect Slack, open the link in Safari (the code is filled in), tap Continue to Slack and Allow. Sev asks only for your own user permissions and posts as you only after you confirm on the lens. Connect Google too for the postmortem draft in Drive and the review slot on your calendar.
+5. **Follow your incident.** On the lens, tap your `inc-` channel, then `Post notice` or `No notice`. When a colleague writes `@you ETA?`, the card is on the lens within seconds: swipe to a reply, check `-> #channel · as you`, tap `Post`. Or hold the touchpad and say one sentence.
+
+Your Slack workspace needs the Sev Slack app first: [Try it as a juror](#try-it-as-a-juror) says how, and [SETUP.md](SETUP.md) runs your own server. Privacy: https://headsup-sev.vercel.app/privacy.
+
 Folder `apps/sev`, package id `ai.forgewise.sev`, made by Forgewise. Heads Up hackathon (Even Realities x TVM Ventures x Daos Hub).
 
 ## Tracks
@@ -41,6 +53,7 @@ Each row points to the code and to one test you can run in `apps/sev` with the c
 | Every lens page fits the display limits, live and DEMO | `src/screens/pages.ts` | fit the limits with long content | `npx vitest run -t "fit the limits with long content"` |
 | Slack events are answered within 3 s on Vercel | `server/slack/events.ts`, `scripts/smoke.ts` | live run pending: `npm run smoke:slack` once the Slack app exists | live run pending |
 | The live loop: mention to card, tap to Slack, double tap posts once | `scripts/measure-slack.ts` | live run pending: `npm run measure:slack` once the Slack app exists | live run pending |
+| The live check passes against a server that is set up right: a mention becomes a card, a double tap replies once, nothing is written in the filmed channel | `scripts/live-lib.ts` | passes the whole loop in #sev-test; never writes in the filmed channel | `npx vitest run -t "passes the whole loop in #sev-test"` and `npx vitest run -t "never writes in the filmed channel"` |
 | Any Google account can connect for the postmortem and review | `server/google/oauth.ts` | live run pending: the External project is live and Google accepts its client (`npm run smoke:google`); a sign-in with a personal Gmail account is still to be tried | live run pending |
 
 ## Measured
@@ -168,7 +181,8 @@ Sev never asks for Gmail, Tasks or full Drive access. Its Google project is its 
 - `server/claude/`: `format.ts` (prompt, JSON schema, checks), `claude.ts` (Claude via OpenRouter), `postmortem.ts`; `scripts/claude-eval-set.ts` holds 17 spoken updates with a grader.
 - `server/incidents.ts`: follow, the card, post, speak, resolve, delete. `server/records.ts`: one store key per item, with expiry.
 - `src/`: the lens controller (`src/app/controller.ts`), the pages (`src/screens/pages.ts`), the phone page (`src/phone/page.ts`), DEMO (`src/demo/backend.ts`).
-- Setup, keys and deploy: [SETUP.md](SETUP.md). Slack app: [slack-manifest.yml](slack-manifest.yml).
+- Setup, keys and deploy: [SETUP.md](SETUP.md). Slack app: [slack-manifest.yml](slack-manifest.yml). `npm run smoke:live` proves the Slack loop once the app exists.
+- Even Hub listing: [docs/hub-listing.md](docs/hub-listing.md) (`npm run check:listing`). On real glasses: [docs/hardware-test.md](docs/hardware-test.md).
 
 Why this shape: the Events API answers inside Slack's 3 seconds because the webhook does one store write and nothing else (names are looked up when the glasses ask). A retry writes the same key (team, channel, ts), so it is idempotent. One backfill of 15 messages per session keeps Sev within Slack's Tier 1 limit for distributed apps. No Socket Mode: the server is one serverless function.
 
@@ -212,7 +226,7 @@ The server's own privacy page says the same for anyone, without a sign-in: https
 - **Slack**: user scopes `channels:history` and `groups:history` let the app receive messages from every channel you are in; Sev stores only the one you follow and drops the rest in memory. Slack needs an `https` URL for sign-in and events, so the Slack part runs on the deployed server, not on `localhost`.
 - **Google**: Sev's Google project is External and published, but Google has not reviewed it yet, so the sign-in first shows Google's "hasn't verified this app" screen (Advanced, then Go to Sev). It asks only for `drive.file` and two Calendar scopes, none on Google's restricted list. Slack works without Google.
 - **Not built**: the head-nod reaction (the :eyes: reaction is in the menu instead), invitations for the review, several incidents at once, and anything outside Slack, Drive and Calendar (PagerDuty, Opsgenie, incident.io, status pages).
-- **Hold to speak** is proven in simulator 0.9.5, where a long press and its release reach the app; on the glasses it is not tried yet. A hold within 500 ms of a tap is the system menu gesture (tap, then hold), so Sev leaves that one alone. The `Speak` option stays as the fallback.
+- **Hold to speak** is proven in simulator 0.9.5, where a long press and its release reach the app; on the glasses it is not tried yet (row 8 of [docs/hardware-test.md](docs/hardware-test.md)). A hold within 500 ms of a tap is the system menu gesture (tap, then hold), so Sev leaves that one alone. The `Speak` option stays as the fallback.
 
 ## Feature requests
 
