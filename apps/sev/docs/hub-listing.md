@@ -47,7 +47,7 @@ Cover choice (for the publisher): the card is the proposal, because it is the mo
 ## Links
 
 - Privacy: https://headsup-sev.vercel.app/privacy
-- Support: https://headsup-sev.vercel.app/support (the page links the public issue tracker from `SEV_SUPPORT_URL`; until that is set it says the link follows at launch)
+- Support: https://headsup-sev.vercel.app/support (the page links the GitHub issues of the public repo from `SEV_SUPPORT_URL`; until that is set it says the link follows at launch)
 - Store page, once public: https://hub.evenrealities.com/landing?package_id=ai.forgewise.sev
 
 ## Permissions (from app.json)

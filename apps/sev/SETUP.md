@@ -66,7 +66,7 @@ Row level security is on with no policies, so only the service role key (server 
 
 1. https://vercel.com/new > import the `heads-up` repo. Project name `headsup-sev` (the Slack manifest and `app.json` use `https://headsup-sev.vercel.app`; another name means editing both). Root Directory `apps/sev`, Framework Preset **Other**, Build/Output/Install empty (they come from `vercel.json`), "Include files outside the root directory" on.
 2. Settings > Functions > Function Region: **Paris (cdg1)**.
-3. Settings > Environment Variables, on Production and Preview, mark secrets Sensitive (optional and not secret: `PRIVACY_CONTACT`, the address on `/privacy`; `SEV_README_URL`, an https link the home page `/` shows; `SEV_SUPPORT_URL`, the public issue tracker `/support` links; `SEV_SETUP_VIDEO_URL`, the setup video the home page links): `SEV_TOKEN_KEY`, `ACCESS_CODE`, `OPENROUTER_API_KEY`, `PUBLIC_URL=https://headsup-sev.vercel.app`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_KV_TABLE=kv_sev`, and `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` once step 8 is done. The Slack three come in step 6.
+3. Settings > Environment Variables, on Production and Preview, mark secrets Sensitive (optional and not secret: `PRIVACY_CONTACT`, the address on `/privacy`; `SEV_README_URL`, an https link the home page `/` shows; `SEV_SUPPORT_URL`, the public repo's GitHub issues, which `/support` links; `SEV_SETUP_VIDEO_URL`, the setup video the home page links): `SEV_TOKEN_KEY`, `ACCESS_CODE`, `OPENROUTER_API_KEY`, `PUBLIC_URL=https://headsup-sev.vercel.app`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_KV_TABLE=kv_sev`, and `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` once step 8 is done. The Slack three come in step 6.
 4. Deploy. The first deploy of a new project goes to Production.
 5. While Deployment Protection is still on: `vercel curl https://headsup-sev.vercel.app/api/health` must show `"access":{"required":true,"ready":true,"problem":null}`. The same answer says `"aiBudget":"ok"` (or `low`, `used up`) from the OpenRouter key's limit, without the amount; when it is used up the lens says `Voice budget used up · menu still works` and the tap defaults keep posting. Only then Settings > Deployment Protection > off for this project: Slack, Google and the glasses cannot reach a protected URL.
 
@@ -148,6 +148,8 @@ First, without glasses: `npm run smoke:live` passes ([docs/joshua-tonight.md](do
 5. Menu > Resolve incident > Create both: a Google Doc, a review slot, one Slack message with both, and `This incident's data is deleted`.
 
 ## Optional: let jurors connect their own Slack workspace
+
+Our deployment does not: jurors get an invitation to the Forgewise workspace and the access code. For another deployment that wants it:
 
 The app is internal to your workspace until you distribute it. Slack app > **Manage Distribution** > go through the checklist (the redirect URL is https, no hard-coded information) > **Activate Public Distribution**. This does not list Sev on the Slack Marketplace. Anyone with the deployed server's access code can then connect their own workspace from the phone page; installing it is their organisation's explicit authorization (Slack API terms). As a distributed app outside the Marketplace, `conversations.history` falls under Slack's Tier 1 (1 request a minute); Sev makes one backfill per session, so it stays inside.
 

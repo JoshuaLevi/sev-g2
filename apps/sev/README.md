@@ -14,7 +14,7 @@ Five steps from the Hub beta to the first card. The same steps, with the setup v
 4. **Connect Slack.** Tap Connect Slack, open the link in Safari (the code is filled in), tap Continue to Slack and Allow. Sev asks only for your own user permissions and posts as you only after you confirm on the lens. Connect Google too for the postmortem draft in Drive and the review slot on your calendar.
 5. **Follow your incident.** On the lens, tap your `inc-` channel, then `Post notice` or `No notice`. When a colleague writes `@you ETA?`, the card is on the lens within seconds: swipe to a reply, check `-> #channel · as you`, tap `Post`. Or hold the touchpad and say one sentence.
 
-Your Slack workspace needs the Sev Slack app first: [Try it as a juror](#try-it-as-a-juror) says how, and [SETUP.md](SETUP.md) runs your own server. Privacy: https://headsup-sev.vercel.app/privacy.
+The Sev Slack app lives in our workspace Forgewise: [Try it as a juror](#try-it-as-a-juror) says how to join it, and [SETUP.md](SETUP.md) runs your own server with your own app. Privacy: https://headsup-sev.vercel.app/privacy.
 
 Folder `apps/sev`, package id `ai.forgewise.sev`, made by Forgewise. Heads Up hackathon (Even Realities x TVM Ventures x Daos Hub).
 
@@ -131,26 +131,24 @@ A made-up incident runs: Maya asks for an ETA after 3 s, the update falls due af
 
 ## Try it as a juror
 
-With your own Slack workspace, your own Google account and a G2. You need the Sev beta from the Even Hub invite and the access code from our submission notes.
+With an invitation to our Slack workspace Forgewise, your own Google account and a G2. You need the Sev beta from the Even Hub invite, the Slack invitation and the access code from our submission notes.
 
 **Slack**
 
-1. In your Slack workspace, create a channel `#inc-price-feed` and join it.
-2. Open Sev on the glasses. On the phone page (the Even app, under the glasses view) type the access code, tap **Connect Slack**, open the link in Safari and allow Sev in your workspace. Sev asks only for user scopes; it posts only what you confirm.
-3. On the glasses, tap `#inc-price-feed`, then `No notice`.
-4. From a second account (or a colleague) write in `#inc-price-feed`: `@you ETA?`. Within about 5 s the card shows on the lens. Tap, tap `Post`: the reply is in the thread, as you.
+1. Accept the invitation to the Forgewise Slack workspace. Create a channel whose name starts with `inc-`, for example `#inc-<your name>`, so your test stays apart from other jurors'.
+2. Open Sev on the glasses. On the phone page (the Even app, under the glasses view) type the access code, tap **Unlock**, then **Connect Slack**, open the link in Safari and allow Sev. Sev asks only for user scopes; it posts only what you confirm.
+3. On the glasses, tap your `inc-` channel, then `No notice`.
+4. From a second account (or another juror) write in that channel: `@you ETA?`. Within about 5 s the card shows on the lens. Tap, tap `Post`: the reply is in the thread, as you.
 
 **Google (after the incident)**
 
 5. On the phone page tap **Connect Google**, open the link in Safari and sign in with any Google account, a personal Gmail address included. Google first shows "Google hasn't verified this app": Sev has not been through Google's review yet. Tap **Advanced**, then **Go to Sev (unsafe)**. Google then lists the three things Sev asks for: create files in Drive (Sev sees only the files it made), see when you are busy (no titles, no people), and create events on your own calendar. Allow all three.
-6. On the glasses: menu > Resolve incident > `Create both`. A Google Doc `Postmortem draft: #inc-price-feed` appears in your Drive, a 30-minute `Postmortem review` event in the first free slot of the next three working days (nobody is invited), and one message in `#inc-price-feed` with both.
+6. On the glasses: menu > Resolve incident > `Create both`. A Google Doc `Postmortem draft: #inc-price-feed` appears in your Drive, a 30-minute `Postmortem review` event in the first free slot of the next three working days (nobody is invited), and one message in your channel with both.
 7. Phone page > **Delete my data** removes your tokens and sessions from the Sev server. To revoke access on Google's side as well: https://myaccount.google.com/permissions.
 
 Sev never asks for Gmail, Tasks or full Drive access. Its Google project is its own (not shared with our other apps), so these three permissions are all it can ever ask for.
 
-**Pending before jurors can do this** (setup on our side, not code):
-
-- Slack: Public Distribution switched on for the Sev Slack app, so it installs in a workspace other than ours ([SETUP.md](SETUP.md), optional section).
+The Sev Slack app is installed in Forgewise only (no Public Distribution), so jurors use it there. A team that runs its own server makes its own app from the manifest ([SETUP.md](SETUP.md)).
 
 ## How it works
 
