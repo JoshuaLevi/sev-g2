@@ -40,6 +40,30 @@ describe('public pages', () => {
     expect(html).toContain('refuses to connect Slack or Google without its key')
   })
 
+  it('/ walks a wearer through five steps from the Hub beta to the first card, before the developer path', async () => {
+    const s = await setup({ ...FULL_ENV, SEV_SUPPORT_URL: 'https://example.test/sev/issues' })
+    const html = await (await s.app.request('/')).text()
+    const steps = html.split('<h2 id="setup">Sev on your G2</h2>')[1]!.split('</ol>')[0]!
+    expect([...steps.matchAll(/<li>/g)]).toHaveLength(5)
+    for (const words of ['Me &gt; Beta tester', 'Sev · not connected', 'Unlock', 'Connect Slack', 'Continue to Slack', 'inc-', 'Post notice or No notice', 'tap Post']) expect(steps, words).toContain(words)
+    expect(html.indexOf('id="setup"')).toBeLessThan(html.indexOf('id="developers"'))
+    expect(html).toContain('npm run smoke:live')
+    expect(html).toContain('href="/support"')
+    expect(html).toContain('Ask through the <a href="/support">support page</a>')
+    expect(html).not.toMatch(/\b20\d\d\b/)
+  })
+
+  it('/ has a slot for the setup video: the link from SEV_SETUP_VIDEO_URL, or a line that it follows at launch', async () => {
+    const video = 'https://example.test/sev/setup.mp4'
+    expect(await (await (await setup({ ...FULL_ENV, SEV_SETUP_VIDEO_URL: video })).app.request('/')).text()).toContain(`<a href="${video}">Watch the setup</a>`)
+    for (const bad of [undefined, 'http://example.test/v.mp4', 'javascript:alert(1)']) {
+      const html = await (await (await setup(bad === undefined ? FULL_ENV : { ...FULL_ENV, SEV_SETUP_VIDEO_URL: bad })).app.request('/')).text()
+      expect(html, String(bad)).toContain('A short video of these five steps follows at launch.')
+      expect(html, String(bad)).not.toContain('Watch the setup')
+      expect(html, String(bad)).not.toContain('No invitation yet?')
+    }
+  })
+
   it('/ is a short page: what Sev is, a link to /privacy and, when set, the README', async () => {
     const s = await setup({ ...FULL_ENV, SEV_README_URL: 'https://example.test/sev/README.md' })
     const r = await s.app.request('/')
