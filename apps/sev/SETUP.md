@@ -153,7 +153,7 @@ The app is internal to your workspace until you distribute it. Slack app > **Man
 
 ## Hardware check before filming
 
-A 60-minute session on the real G2 with a beta build: open Sev with the phone unlocked, follow a channel, lock the phone, and post from Slack every few minutes. If the lens freezes, keep the phone screen on during an incident (and say so in the README).
+[docs/hardware-test.md](docs/hardware-test.md): thirteen checks on a real G2 with an R1 ring and the beta build, among them Even's review checks (5 minutes locked, the exit dialog, a refused microphone, 2 minutes idle, another app after exit), hold to speak, the ring as the confirm, and a 60-minute session with the phone locked. If the lens freezes in that session, keep the phone screen on during an incident (and say so in the README).
 
 ## Running locally
 
