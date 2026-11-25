@@ -5,7 +5,7 @@
 #
 # Slack app manifest for Sev. Create the app at https://api.slack.com/apps > Create New App >
 # From a manifest > pick the workspace > paste this file (YAML). Replace headsup-sev.vercel.app
-# with your Vercel URL if the project has another name. SETUP.md step 2 walks through it.
+# with your Vercel URL if the project has another name. SETUP.md section 6 walks through it.
 #
 # User scopes only: Sev reads the incident channels you follow and posts as you, after you
 # confirm on the lens. No bot user, no bot scopes, no DM scopes (im:history), no Socket Mode.

@@ -20,23 +20,9 @@ scripts/env-from-clipboard.sh sev <VARIABLE>
 | 8 | Google OAuth client "Sev server" | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `npm run smoke:google` |
 | 9 | Glasses build on the Even Hub | `VITE_API_URL` at build time | the phone page |
 
-## Slack checklist (Joshua, about 10 minutes)
+## Slack checklist
 
-Everything else is in place: Sev runs on https://headsup-sev.vercel.app with Google, Claude and the access code. Only Slack is missing. Run these in the repo root; none shows a secret. Sev's Slack app has no bot: it acts with the user token of whoever connects, so there is no bot token to copy.
-
-1. **Workspace.** https://slack.com/get-started#/createnew > your email > the code from the mail > name it `Forgewise`. Create the channel `inc-price-feed` and join it (the same channel the DEMO, the README and the film show). Invite the colleague who agreed to be filmed.
-2. **App, step 1.** `pbcopy < apps/sev/slack-manifest-step1.yml`, then https://api.slack.com/apps?new_app=1 > **From a manifest** > `Forgewise` > Next > tab **YAML** > select all, paste > Next > **Create**.
-3. **The three values**, on the app's **Basic Information** page under App Credentials. For each: click Copy (or Show, then Copy), then run its command:
-   - Client ID: `scripts/env-from-clipboard.sh sev SLACK_CLIENT_ID`
-   - Client Secret: `scripts/env-from-clipboard.sh sev SLACK_CLIENT_SECRET`
-   - Signing Secret: `scripts/env-from-clipboard.sh sev SLACK_SIGNING_SECRET`
-4. **Vercel.** Tell Claude the three Slack values are in `.env`; it sets them on Vercel and redeploys. (Fallback by hand: the same three on project `headsup-sev`, Settings > Environment Variables, Production and Preview, Sensitive, then Deployments > the latest > Redeploy.)
-5. **Event URL.** Back in the app: **App Manifest** (left menu) > `pbcopy < apps/sev/slack-manifest.yml` > select all, paste > **Save Changes**. If Slack offers **Verify** next to the request URL, click it. Event Subscriptions must say **Verified**.
-6. **Install.** **OAuth & Permissions** > **Install to Forgewise** > Allow. Copy the **User OAuth Token** > `scripts/env-from-clipboard.sh sev SLACK_USER_TOKEN` (only for the check below; the server never reads it).
-7. **Check.** `cd apps/sev && npm run smoke:slack`. It only reads, against production, and must show only `ok` lines: the server has the Slack keys and the signing secret, Slack accepts the client id, secret and redirect URL, the signing secret in `.env` is the one on Vercel, and the user token has every scope. A `FIX` line says what to redo.
-8. **Glasses.** On Sev's phone page: **Connect Slack** > open the link in Safari > Allow. On the lens, tap `#inc-price-feed`. A colleague writes `@Joshua ETA?` and the card is on the lens within a few seconds.
-
-Optional: create and join `#sev-test`, put `SLACK_TEST_CHANNEL=sev-test` in `apps/sev/.env`, and `npm run smoke:slack-post` posts one harmless test message there as you, to see how a post made through Sev looks. Not in `#inc-price-feed`, so the filmed channel stays clean.
+Everything else is in place: Sev runs on https://headsup-sev.vercel.app with Google, Claude and the access code. Only Slack is missing. [docs/joshua-tonight.md](docs/joshua-tonight.md) has the exact order with every command: workspace, the app from `slack-manifest-step1.yml`, install, the values into `.env`, Vercel, events on with `slack-manifest.yml`, the second account, then `npm run smoke:live` for the whole loop at once. Sections 5 to 7 below explain each part.
 
 ## 1. Two local secrets
 
@@ -107,7 +93,7 @@ For the video: a second real person in the workspace (Support role) who agrees i
    ```
    Add the same three on Vercel (Sensitive) and redeploy.
 4. App Manifest (left menu) > paste the **whole** `slack-manifest.yml` > Save. Slack sends a signed `url_verification` to `https://headsup-sev.vercel.app/api/slack/events`; Event Subscriptions then shows **Verified**.
-5. Check from the Mac: `npm run smoke:slack` (a signed challenge answered within 3 s, an unsigned request refused). `npm run smoke:slack` checks the client id and secret.
+5. Check from the Mac: `npm run smoke:slack`, read-only: the server has the keys, Slack accepts the client id, secret and redirect, a signed challenge is answered within 3 s and an unsigned request refused.
 
 What the manifest asks for, each for one thing: `channels:history`, `groups:history` (message events and one backfill of 15 from the incident channel you follow, public or private), `channels:read`, `groups:read` (your channels and their members, for the pick list and stakeholders), `users:read` (names), `chat:write` (post as you, after the confirm), `reactions:write` (the :eyes: from the menu). User scopes only: no bot user, no DM scope, no Socket Mode, no token rotation. User events `message.channels` and `message.groups` arrive only for channels you are in.
 
@@ -116,8 +102,9 @@ Slack only accepts `https` for redirect and request URLs, so Slack sign-in and e
 ## 7. Install the app and post one test message
 
 1. The app's OAuth & Permissions page > **Install to Workspace** > Allow.
-2. Copy the **User OAuth Token** (`xoxp-...`), then `../../scripts/env-from-clipboard.sh sev SLACK_USER_TOKEN`. Add `SLACK_TEST_CHANNEL=sev-test` to `.env`. Both are only for the smoke test; the server never reads them.
-3. `npm run smoke:slack`: the token's user and workspace, its scopes, the number of `inc-` channels you are in, and one message in `#sev-test`: "Sev smoke test: this checks that Sev can post as you in this channel. Safe to delete." Look in Slack whether a post through a user token carries an app label; the README says what you see.
+2. Copy the **User OAuth Token** (`xoxp-...`), then `../../scripts/env-from-clipboard.sh sev SLACK_USER_TOKEN`. Only the checks read it; the server never does. `SLACK_TEST_CHANNEL` defaults to `sev-test`.
+3. `npm run smoke:slack` shows the token's user and workspace and checks its scopes, read-only. `npm run smoke:slack-post` posts one message in `#sev-test`: "Sev smoke test: this checks that Sev can post as you in this channel. Safe to delete." Look in Slack whether a post through a user token carries an app label.
+4. The second account (a collaborator on the app) installs it too and puts its own User OAuth Token in `MEASURE_SENDER_TOKEN`. `npm run smoke:live` then runs the whole loop once in `#sev-test`: its mention becomes a card on the server, and a double Post tap replies once in the thread, as you. `npm run measure:slack` does the same 12 times and measures it. Neither writes in `#inc-price-feed`.
 
 ## 8. Google OAuth client "Sev server"
 
@@ -146,13 +133,13 @@ Done for our deployment: project `heads-up-sev`, External, In production, not ve
 ## 9. Glasses build
 
 1. `app.json` > `permissions` > `network.whitelist` already lists `https://headsup-sev.vercel.app` and `http://localhost:8796`.
-2. `VITE_API_URL=https://headsup-sev.vercel.app npm run pack` makes `sev.ehpk`.
-3. Upload on the Even Hub as package `ai.forgewise.sev` (fixed after the first upload), name `Sev`, then `npx evenhub promote <version> --to beta`.
+2. Raise `version` in `app.json`, then `VITE_API_URL=https://headsup-sev.vercel.app npm run pack` makes `sev.ehpk`.
+3. The first upload made package `ai.forgewise.sev` (fixed since) in the Even Hub portal. A new version needs no portal: `npx evenhub upload sev.ehpk -m "<what changed>"`, then `npx evenhub promote <version> --to beta --package-id ai.forgewise.sev`.
 4. On the phone page: the access code > Unlock, **Connect Slack** (open the link in Safari, Allow), **Connect Google**, then set the stakeholders (Choose people > `#inc-price-feed` > Add Maya as Support) and the template.
 
 ## The Slack loop, end to end (the go/no-go check)
 
-On the deployed server with the beta build:
+First, without glasses: `npm run smoke:live` passes ([docs/joshua-tonight.md](docs/joshua-tonight.md) step 8). Then on the deployed server with the beta build:
 
 1. Open Sev with the phone unlocked; it shows `Follow which incident?`. Tap `#inc-price-feed`, then `Post notice` (or `No notice`).
 2. From the second account in Slack: `@Joshua ETA?` in `#inc-price-feed`. Start a stopwatch. The card should be on the lens within 5 s (Slack's event plus one 3-5 s poll). In the Vercel logs: `slack event stored in <ms> ms` (well under 3000).
