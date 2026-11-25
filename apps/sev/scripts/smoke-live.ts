@@ -5,8 +5,10 @@
 // #inc-price-feed. Costs nothing (no model call). Prints no token or secret.
 //
 // Needs in apps/sev/.env: ACCESS_CODE, SLACK_CLIENT_ID, SLACK_CLIENT_SECRET, SLACK_SIGNING_SECRET,
-// SLACK_USER_TOKEN (optional, for the scope check), MEASURE_SENDER_TOKEN (the second account),
-// optional SLACK_TEST_CHANNEL (default sev-test) and SEV_URL (default production).
+// SLACK_USER_TOKEN (yours), optional SLACK_TEST_CHANNEL (default sev-test) and SEV_URL (default
+// production). With MEASURE_SENDER_TOKEN (the second account's token) the mention is sent by the
+// script and timed; without it the script asks for the second account to type the mention
+// (manual mode), so the second account never has to hand over a token.
 // The first run prints a Connect Slack link for the wearer's test device (kept in
 // .data/measure-device.json, shared with npm run measure:slack) and waits for the sign-in.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -29,13 +31,12 @@ async function main(): Promise<void> {
   show(keys)
   if (keys.some((l) => l.level === 'FIX')) throw new Error('fix the lines above first (docs/joshua-tonight.md)')
   const accessCode = opt('ACCESS_CODE')
-  const senderToken = opt('MEASURE_SENDER_TOKEN')
   if (!accessCode) throw new Error('ACCESS_CODE is not in apps/sev/.env')
-  if (!senderToken) throw new Error('MEASURE_SENDER_TOKEN is not in apps/sev/.env: the second account\'s User OAuth Token (docs/joshua-tonight.md)')
   const loop = await liveLoop({
     base: BASE,
     accessCode,
-    senderToken,
+    senderToken: opt('MEASURE_SENDER_TOKEN'),
+    wearerToken: opt('SLACK_USER_TOKEN'),
     channel: opt('SLACK_TEST_CHANNEL'),
     fetch,
     sleep: (ms) => new Promise((done) => setTimeout(done, ms)),

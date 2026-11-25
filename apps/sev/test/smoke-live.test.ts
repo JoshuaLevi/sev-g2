@@ -8,7 +8,7 @@ import { deviceClient, liveLoop, type LiveDeps } from '../scripts/live-lib'
 import type { StatusView } from '../shared/types'
 import { fakeHttp, slackOk } from './fake-http'
 import { FULL_ENV, setup, slackTs } from './harness'
-import { CHANNEL, MAYA, message, TEAM, WEARER } from './slack-fixtures'
+import { CHANNEL, MAYA, message, TEAM, USER_TOKEN, WEARER } from './slack-fixtures'
 
 const BASE = FULL_ENV.PUBLIC_URL
 const ACCESS_CODE = 'sev-live-access-code-0123'
@@ -75,6 +75,15 @@ async function rig(o: Options = {}) {
     const state = new URL(redirect.headers.get('location') ?? '').searchParams.get('state') ?? ''
     await s.app.request(`/api/slack/callback?code=slack-oauth-code&state=${state}`)
   }
+  // Manual mode: when the script asks, the second account types the mention in Slack.
+  async function typeMention(line: string) {
+    if (!line.startsWith('Now ask the second account')) return
+    const channel = /in #([\w-]+):/.exec(line)?.[1] === 'sev-test' ? TEST_ID : CHANNEL
+    const ts = slackTs(s.clock.now, 700 + posts.length)
+    const text = `<@${WEARER}> Sev live check: ETA?`
+    posts.push({ ts, user: MAYA, text, thread: null })
+    await s.event(message({ ts, user: MAYA, text, channel }))
+  }
   const deps: LiveDeps = {
     base: BASE,
     accessCode: ACCESS_CODE,
@@ -85,6 +94,7 @@ async function rig(o: Options = {}) {
     say: (line) => {
       said.push(line)
       void signIn(line)
+      void typeMention(line)
     },
     device: { load: () => secret, save: (value) => (secret = value) },
     cardTimeoutMs: 300,
@@ -140,6 +150,39 @@ describe('smoke:live', () => {
     const lines = await liveLoop(first.deps)
     expect(lines.filter((l) => l.level === 'FIX')).toEqual([])
     expect(lines.some((l) => l.level === 'note' && l.text.startsWith('skipped an older card in #sev-test'))).toBe(true)
+  })
+
+  it('manual mode: without the second account\'s token a person types the mention, and your own token reads the thread', async () => {
+    const { deps, posts, said, s } = await rig()
+    const lines = await liveLoop({ ...deps, senderToken: undefined, wearerToken: USER_TOKEN })
+    expect(levels(lines)).toEqual(['note', 'ok', 'ok', 'ok'])
+    expect(lines[0]!.text).toBe("no MEASURE_SENDER_TOKEN: manual mode, a person writes the mention; joshua's own token reads the thread back")
+    expect(said.some((l) => l.startsWith('Now ask the second account to write in #sev-test: "@Joshua Sev live check: ETA?"'))).toBe(true)
+    expect(lines.map((l) => l.text).join('\n')).toContain('a message from Maya became a card on the server (manual mode')
+    expect(lines.at(-1)!.text).toMatch(/^a double tap posted once, in the thread, as Joshua/)
+    // The script wrote only the reply; the mention was typed by the person.
+    expect(s.http.to('chat.postMessage').map((c) => c.headers.authorization)).toEqual([`Bearer ${USER_TOKEN}`])
+    expect(posts.map((p) => [p.user, p.thread === null ? 'top' : 'thread'])).toEqual([[MAYA, 'top'], [WEARER, 'thread']])
+  })
+
+  it('manual mode waits for a new message: an older leftover card is skipped, and silence times out with a FIX', async () => {
+    const slack = { history: true, noEvents: true }
+    const first = await rig(slack)
+    await liveLoop(first.deps)
+    slack.noEvents = false
+    first.s.clock.now += 120_000
+    // The first run's unanswered mention is in the backfill; manual mode skips it and takes the typed one.
+    const lines = await liveLoop({ ...first.deps, senderToken: undefined, wearerToken: USER_TOKEN })
+    expect(lines.filter((l) => l.level === 'FIX')).toEqual([])
+    expect(lines.some((l) => l.text.startsWith('skipped an older card in #sev-test'))).toBe(true)
+    const quiet = await rig()
+    const silent = await liveLoop({ ...quiet.deps, senderToken: undefined, wearerToken: USER_TOKEN, say: (line) => (line.startsWith('Now ask') ? undefined : quiet.deps.say(line)), manualWaitMs: 200 })
+    expect(silent.at(-1)!.text).toMatch(/^no card from the second account within 0 minutes/)
+  })
+
+  it('with neither token it says which two to add', async () => {
+    const { deps } = await rig()
+    expect(await liveLoop({ ...deps, senderToken: undefined })).toEqual([{ level: 'FIX', text: 'neither MEASURE_SENDER_TOKEN (the second account) nor SLACK_USER_TOKEN (yours) is in apps/sev/.env' }])
   })
 
   it('no card when Slack delivers no event: says to check Event Subscriptions, and posts no reply', async () => {

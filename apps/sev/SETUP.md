@@ -104,7 +104,7 @@ Slack only accepts `https` for redirect and request URLs, so Slack sign-in and e
 1. The app's OAuth & Permissions page > **Install to Workspace** > Allow.
 2. Copy the **User OAuth Token** (`xoxp-...`), then `../../scripts/env-from-clipboard.sh sev SLACK_USER_TOKEN`. Only the checks read it; the server never does. `SLACK_TEST_CHANNEL` defaults to `sev-test`.
 3. `npm run smoke:slack` shows the token's user and workspace and checks its scopes, read-only. `npm run smoke:slack-post` posts one message in `#sev-test`: "Sev smoke test: this checks that Sev can post as you in this channel. Safe to delete." Look in Slack whether a post through a user token carries an app label.
-4. The second account (a collaborator on the app) installs it too and puts its own User OAuth Token in `MEASURE_SENDER_TOKEN`. `npm run smoke:live` then runs the whole loop once in `#sev-test`: its mention becomes a card on the server, and a double Post tap replies once in the thread, as you. `npm run measure:slack` does the same 12 times and measures it. Neither writes in `#inc-price-feed`.
+4. `npm run smoke:live` runs the whole loop once in `#sev-test`: a mention from a second account becomes a card on the server, and a double Post tap replies once in the thread, as you. Without `MEASURE_SENDER_TOKEN` it asks for the second person to type the mention (manual mode) and reads the thread back with your own token. With it (the second account, a collaborator on the app, installs it and copies its own User OAuth Token) the script sends the mention itself and times it; `npm run measure:slack` needs it and does the same 12 times. Neither writes in `#inc-price-feed`.
 
 ## 8. Google OAuth client "Sev server"
 
