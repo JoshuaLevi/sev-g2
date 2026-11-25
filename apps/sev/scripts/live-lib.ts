@@ -143,23 +143,44 @@ async function prepare(d: LiveDeps, lines: Line[]): Promise<Ready | null> {
   return { sender, senderId: me.userId, channel: { id: channel.id, name: channel.name }, api: wearer.api, session }
 }
 
+export type CardWait = { readonly card: NonNullable<NowView['card']> } | { readonly problem: string } | { readonly timeout: true }
+
+/**
+ * Polls GET /api/me/now until the card with this id is the one the lens would show. Another card
+ * in front of it (a leftover test message in the test channel, from an earlier run) is skipped as
+ * the wearer would, and reported through `skipped`.
+ */
+export async function waitForCard(api: DeviceClient, cardId: string, o: { until: number; now: () => number; sleep: (ms: number) => Promise<void>; pollMs?: number; skipped?: (card: NonNullable<NowView['card']>) => void }): Promise<CardWait> {
+  const tried = new Set<string>()
+  while (o.now() <= o.until) {
+    const view = await api.get<NowView>('/api/me/now')
+    if (view.problem) return { problem: view.problem }
+    if (view.card?.id === cardId) return { card: view.card }
+    if (view.card && !tried.has(view.card.id)) {
+      tried.add(view.card.id)
+      await api.post('/api/me/skip', { cardId: view.card.id })
+      o.skipped?.(view.card)
+      continue
+    }
+    await o.sleep(o.pollMs ?? 250)
+  }
+  return { timeout: true }
+}
+
 /** One mention from the second account until the server shows its card; the card or null. */
 async function mentionToCard(d: LiveDeps, r: Ready, lines: Line[]): Promise<{ card: NonNullable<NowView['card']>; mentionTs: string } | null> {
   const sentAt = d.now()
   const mention = await r.sender.postMessage(r.channel.id, `<@${r.session.userId}> Sev live check: ETA? (a test message, safe to delete)`)
   const cardId = `msg:${mention.ts}`
   const until = sentAt + (d.cardTimeoutMs ?? 30_000)
-  while (d.now() <= until) {
-    const view = await r.api.get<NowView>('/api/me/now')
-    if (view.problem) {
-      lines.push(fix(`the server says: ${view.problem}`))
-      return null
-    }
-    if (view.card?.id === cardId) {
-      lines.push(ok(`the mention became a card on the server in ${d.now() - sentAt} ms (the lens polls every 3-5 s on top)`))
-      return { card: view.card, mentionTs: mention.ts }
-    }
-    await d.sleep(d.pollMs ?? 250)
+  const got = await waitForCard(r.api, cardId, { until, now: d.now, sleep: d.sleep, pollMs: d.pollMs, skipped: (c) => lines.push({ level: 'note', text: `skipped an older card in #${r.channel.name} (${c.id === 'update' ? 'the update timer' : 'a leftover test message'}) so the new mention could show` }) })
+  if ('card' in got) {
+    lines.push(ok(`the mention became a card on the server in ${d.now() - sentAt} ms (the lens polls every 3-5 s on top)`))
+    return { card: got.card, mentionTs: mention.ts }
+  }
+  if ('problem' in got) {
+    lines.push(fix(`the server says: ${got.problem}`))
+    return null
   }
   lines.push(fix(`no card ${Math.round((d.cardTimeoutMs ?? 30_000) / 1000)} s after the mention: Event Subscriptions must say Verified (paste slack-manifest.yml again), and the Vercel log must show "slack event stored"`))
   return null

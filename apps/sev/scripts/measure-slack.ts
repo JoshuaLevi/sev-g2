@@ -27,7 +27,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createSlackApi } from '../server/slack/api'
 import type { NowView, Session } from '../shared/types'
-import { connectWearer, FILMED_CHANNEL, TEST_CHANNEL } from './live-lib'
+import { connectWearer, FILMED_CHANNEL, TEST_CHANNEL, waitForCard } from './live-lib'
 import { LENS_POLL_CALM_MS, LENS_POLL_CARD_MS, summarize, type Run } from './measure-slack-lib'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -96,17 +96,11 @@ async function main(): Promise<void> {
     const sentAt = Date.now()
     const mention = await sender.postMessage(channel.id, `<@${session.userId}> measure ${i}/${RUNS}: ETA for customers?`)
     const cardId = `msg:${mention.ts}`
-    let card: NowView['card'] = null
-    let serverAt: number | null = null
-    while (Date.now() - sentAt < CARD_TIMEOUT_MS) {
-      const view = await api.get<NowView>('/api/me/now')
-      if (view.card?.id === cardId) {
-        card = view.card
-        serverAt = Date.now()
-        break
-      }
-      await sleep(FAST_POLL_MS)
-    }
+    // A leftover card in front of this one (an earlier run's unanswered mention) is skipped, as the wearer would.
+    const got = await waitForCard(api, cardId, { until: sentAt + CARD_TIMEOUT_MS, now: Date.now, sleep, pollMs: FAST_POLL_MS, skipped: (c) => say(`  skipped an older card (${c.id}) in front of run ${i}`) })
+    const card: NowView['card'] = 'card' in got ? got.card : null
+    const serverAt: number | null = card ? Date.now() : null
+    if ('problem' in got) say(`  the server says: ${got.problem}`)
     while (card && !lensSeen.has(cardId) && Date.now() - sentAt < CARD_TIMEOUT_MS) await sleep(100)
     let tapToSlackMs: number | null = null
     let replies = 0

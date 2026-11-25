@@ -24,6 +24,8 @@ interface Options {
   readonly senderIsWearer?: boolean
   /** The wearer is not in the test channel. */
   readonly wearerOutside?: boolean
+  /** Slack's channel history (the backfill when a session starts) holds the earlier posts, as it really does. */
+  readonly history?: boolean
 }
 
 async function rig(o: Options = {}) {
@@ -48,6 +50,13 @@ async function rig(o: Options = {}) {
     if (user === MAYA && !o.noEvents) await s.event(message({ ts, user, text, channel: p.get('channel') ?? '' }))
     return slackOk({ channel: p.get('channel'), ts })
   })
+  // conversations.history: top-level messages only, newest first, with reply_users on a thread's parent.
+  if (o.history) {
+    s.http.on('slack.com/api/conversations.history', () => slackOk({ has_more: false, messages: posts.filter((m) => m.thread === null).reverse().map((m) => {
+      const repliers = [...new Set(posts.filter((r) => r.thread === m.ts).map((r) => r.user))]
+      return { type: 'message', ts: m.ts, user: m.user, text: m.text, ...(repliers.length > 0 ? { thread_ts: m.ts, reply_count: repliers.length, reply_users: repliers } : {}) }
+    }) }))
+  }
   s.http.on('slack.com/api/conversations.replies', (call) => {
     const ts = new URLSearchParams(call.body).get('ts')
     const thread = posts.filter((m) => m.ts === ts || m.thread === ts)
@@ -113,6 +122,24 @@ describe('smoke:live', () => {
     const before = said.length
     expect(levels(await liveLoop(deps))).toEqual(['ok', 'ok', 'ok', 'ok'])
     expect(said.slice(before).some((l) => l.includes('Connect Slack'))).toBe(false)
+  })
+
+  it('runs again in the same channel: an earlier mention answered in its thread is not a card again', async () => {
+    const { deps } = await rig({ history: true })
+    expect(levels(await liveLoop(deps))).toEqual(['ok', 'ok', 'ok', 'ok'])
+    const again = await liveLoop(deps)
+    expect(levels(again)).toEqual(['ok', 'ok', 'ok', 'ok'])
+  })
+
+  it('skips a leftover card from an earlier failed run, says so, and still passes', async () => {
+    const slack = { history: true, noEvents: true }
+    const first = await rig(slack)
+    expect((await liveLoop(first.deps)).at(-1)!.level).toBe('FIX')
+    // The same Slack and server, now with events: the first run's unanswered mention comes back in the backfill.
+    slack.noEvents = false
+    const lines = await liveLoop(first.deps)
+    expect(lines.filter((l) => l.level === 'FIX')).toEqual([])
+    expect(lines.some((l) => l.level === 'note' && l.text.startsWith('skipped an older card in #sev-test'))).toBe(true)
   })
 
   it('no card when Slack delivers no event: says to check Event Subscriptions, and posts no reply', async () => {
