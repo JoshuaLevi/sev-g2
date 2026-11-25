@@ -12,6 +12,7 @@ import { createGoogleAuth, missingScopes as missingGoogle, scopeName, TOKEN_URL,
 import { createSealer, sealKey } from '../server/seal'
 import { createSlackApi } from '../server/slack/api'
 import { reviewWindow } from '../shared/slots'
+import { FILMED_CHANNEL, TEST_CHANNEL } from './live-lib'
 import { checkSlack, googleDeviceProblem } from './smoke-lib'
 
 if (existsSync('.env')) process.loadEnvFile('.env')
@@ -40,13 +41,14 @@ async function slack(): Promise<void> {
   if (lines.some((l) => l.level === 'FIX')) throw new Error('see the FIX lines above')
 }
 
-/** The one write: a single harmless message in SLACK_TEST_CHANNEL, as the user, to see how it looks. */
+/** The one write: a single harmless message in SLACK_TEST_CHANNEL (default sev-test), as the user, to see how it looks. */
 async function slackPost(): Promise<void> {
   const api = createSlackApi(need('SLACK_USER_TOKEN'), fetch)
   const me = await api.authTest()
-  const target = need('SLACK_TEST_CHANNEL').replace(/^#/, '')
+  const target = (opt('SLACK_TEST_CHANNEL') ?? TEST_CHANNEL).replace(/^#/, '')
   const channel = (await api.userChannels()).find((c) => c.id === target || c.name === target)
   if (!channel) throw new Error(`you are not a member of "${target}" (join it in Slack first)`)
+  if (channel.name === FILMED_CHANNEL) throw new Error(`smoke:slack-post never writes in #${FILMED_CHANNEL} (the filmed channel): use SLACK_TEST_CHANNEL=${TEST_CHANNEL}`)
   const posted = await api.postMessage(channel.id, 'Sev smoke test: this checks that Sev can post as you in this channel. Safe to delete.')
   say(`ok   posted one test message in #${channel.name} as ${me.user} (ts ${posted.ts}); look in Slack whether it shows an app label`)
 }

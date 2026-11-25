@@ -8,22 +8,26 @@
 //   double tap     every Post is sent twice at once with one idempotency key, then the thread
 //                  is read back: exactly one reply is right.
 // Writes docs/measured/slack-loop.json and prints the README's Measured row. Costs nothing
-// (no model call). Posts 2 x runs messages in the channel; use a test channel.
+// (no model call). Posts 2 x runs messages in the channel: #sev-test by default, never the
+// filmed #inc-price-feed.
 //
 // Needs, in apps/sev/.env or the environment:
 //   ACCESS_CODE            the deployment's access code
-//   MEASURE_SENDER_TOKEN   the second account's user token for the Sev Slack app (that person
-//                          opens the app's install link and copies the User OAuth Token)
-//   MEASURE_CHANNEL        the incident channel, id or name (default inc-price-feed); both accounts in it
+//   MEASURE_SENDER_TOKEN   the second account's user token for the Sev Slack app (that account,
+//                          a collaborator on the app, installs it and copies its User OAuth Token:
+//                          docs/joshua-tonight.md)
+//   MEASURE_CHANNEL        the test channel, id or name (default sev-test); both accounts in it
 //   SEV_URL                default https://headsup-sev.vercel.app
 //   MEASURE_RUNS           10-20, default 12
-// The wearer: the script registers its own device (kept in .data/measure-device.json) and,
-// the first time, prints a link to connect Slack as the wearer in a browser, then waits.
+// The wearer: the script registers its own device (kept in .data/measure-device.json, shared
+// with npm run smoke:live) and, the first time, prints a link to connect Slack as the wearer in a
+// browser, then waits.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createSlackApi } from '../server/slack/api'
-import type { NowView, PairCode, Session, StatusView } from '../shared/types'
+import type { NowView, Session } from '../shared/types'
+import { connectWearer, FILMED_CHANNEL, TEST_CHANNEL } from './live-lib'
 import { LENS_POLL_CALM_MS, LENS_POLL_CARD_MS, summarize, type Run } from './measure-slack-lib'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -36,7 +40,7 @@ const need = (name: string): string => {
 }
 const BASE = (env.SEV_URL?.trim() || 'https://headsup-sev.vercel.app').replace(/\/+$/, '')
 const RUNS = Math.max(10, Math.min(20, Number(env.MEASURE_RUNS ?? 12) || 12))
-const CHANNEL = (env.MEASURE_CHANNEL?.trim() || 'inc-price-feed').replace(/^#/, '')
+const CHANNEL = (env.MEASURE_CHANNEL?.trim() || TEST_CHANNEL).replace(/^#/, '')
 const DEVICE_FILE = resolve(ROOT, '.data/measure-device.json')
 const OUT = resolve(ROOT, 'docs/measured/slack-loop.json')
 const FAST_POLL_MS = 250
@@ -44,38 +48,23 @@ const CARD_TIMEOUT_MS = 30_000
 const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
 const say = (line: string) => console.log(line)
 
-/** The deployed server as one device, like the glasses: bearer secret, JSON, errors in words. */
-function device(secret: string) {
-  async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-    const response = await fetch(`${BASE}${path}`, { method, headers: { Authorization: `Bearer ${secret}`, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
-    const json = (await response.json().catch(() => ({}))) as { error?: string }
-    if (!response.ok) throw new Error(`${method} ${path} answered ${response.status}: ${json.error ?? 'no message'}`)
-    return json as T
-  }
-  return { get: <T>(path: string) => call<T>('GET', path), post: <T>(path: string, body: unknown = {}) => call<T>('POST', path, body) }
-}
-
-async function wearer(): Promise<ReturnType<typeof device>> {
-  let secret: string | null = existsSync(DEVICE_FILE) ? ((JSON.parse(readFileSync(DEVICE_FILE, 'utf8')) as { secret?: string }).secret ?? null) : null
-  if (!secret) {
-    const registered = (await (await fetch(`${BASE}/api/devices`, { method: 'POST' })).json()) as { secret: string }
-    secret = registered.secret
-    mkdirSync(dirname(DEVICE_FILE), { recursive: true })
-    writeFileSync(DEVICE_FILE, JSON.stringify({ secret }), { mode: 0o600 })
-  }
-  const api = device(secret)
-  await api.post('/api/me/access', { code: need('ACCESS_CODE') })
-  let status = await api.get<StatusView>('/api/me/status')
-  if (status.slack.state !== 'ready') {
-    const code = await api.post<PairCode>('/api/me/code')
-    say(`Connect Slack as the wearer: open ${code.slackUrl} in a browser (code ${code.code}, 10 minutes). Waiting...`)
-    const until = Date.now() + 10 * 60_000
-    while (status.slack.state !== 'ready') {
-      if (Date.now() > until) throw new Error('Slack was not connected within 10 minutes')
-      await sleep(3000)
-      status = await api.get<StatusView>('/api/me/status')
-    }
-  }
+/** The wearer's device, shared with npm run smoke:live: connect Slack once for both. */
+async function wearer() {
+  const { api, status } = await connectWearer({
+    base: BASE,
+    accessCode: need('ACCESS_CODE'),
+    fetch,
+    sleep,
+    now: Date.now,
+    say,
+    device: {
+      load: () => (existsSync(DEVICE_FILE) ? ((JSON.parse(readFileSync(DEVICE_FILE, 'utf8')) as { secret?: string }).secret ?? null) : null),
+      save: (secret) => {
+        mkdirSync(dirname(DEVICE_FILE), { recursive: true })
+        writeFileSync(DEVICE_FILE, JSON.stringify({ secret }), { mode: 0o600 })
+      },
+    },
+  })
   say(`wearer: ${status.slack.user} in ${status.slack.team}`)
   return api
 }
@@ -84,9 +73,10 @@ async function main(): Promise<void> {
   const sender = createSlackApi(need('MEASURE_SENDER_TOKEN'), fetch)
   const me = await sender.authTest()
   const api = await wearer()
-  const { channels } = await api.get<{ channels: Array<{ id: string; name: string }> }>('/api/me/channels')
-  const channel = channels.find((c) => c.id === CHANNEL || c.name === CHANNEL)
-  if (!channel) throw new Error(`the wearer is not in a channel "${CHANNEL}" (it must start with the phone page prefix, default inc-)`)
+  // Looked up with the second account's token: the test channel need not start with inc-.
+  const channel = (await sender.userChannels()).find((c) => c.id === CHANNEL || c.name === CHANNEL)
+  if (!channel) throw new Error(`the second account is not in a channel "${CHANNEL}": both accounts must join it`)
+  if (channel.name === FILMED_CHANNEL) throw new Error(`measure:slack never writes in #${FILMED_CHANNEL} (the filmed channel): use MEASURE_CHANNEL=${TEST_CHANNEL}`)
   const { session } = await api.post<{ session: Session }>('/api/me/session', { channelId: channel.id, notice: false })
   say(`sender: ${me.user}; channel #${channel.name}; ${RUNS} runs against ${BASE}`)
 

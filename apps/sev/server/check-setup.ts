@@ -5,7 +5,7 @@ import { sealKey } from './seal'
 import { OPTIONAL_ENV, REQUIRED_ENV } from './env-list'
 
 if (existsSync('.env')) process.loadEnvFile('.env')
-const report = envReport(process.env, { required: REQUIRED_ENV, optional: OPTIONAL_ENV, pairs: [['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY'], ['SLACK_USER_TOKEN', 'SLACK_TEST_CHANNEL']] })
+const report = envReport(process.env, { required: REQUIRED_ENV, optional: OPTIONAL_ENV, pairs: [['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY']] })
 for (const line of report.lines) console.log(line)
 // A set but malformed key is as bad as a missing one; say why without the value.
 const seal = sealKey(process.env.SEV_TOKEN_KEY)
