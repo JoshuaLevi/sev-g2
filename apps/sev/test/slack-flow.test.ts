@@ -91,6 +91,21 @@ describe('the incident loop', () => {
     expect(notice.thread_ts).toBeUndefined()
   })
 
+  it('a question you already answered in its thread before following is not a card again', async () => {
+    const s = await following()
+    // The backfill has no thread replies; Slack lists who replied on the parent (reply_users).
+    s.http.on('conversations.history', () =>
+      slackOk({ messages: [
+        { type: 'message', user: MAYA, text: 'ETA for customers?', ts: slackTs(START - 60_000), thread_ts: slackTs(START - 60_000), reply_count: 1, reply_users: [WEARER] },
+        { type: 'message', user: DEV, text: 'Is the feed back?', ts: slackTs(START - 90_000), thread_ts: slackTs(START - 90_000), reply_count: 1, reply_users: [MAYA] },
+      ] }),
+    )
+    await s.follow()
+    const now = (await (await s.get('/api/me/now')).json()) as { card: { id: string; text: string } | null; more: number }
+    expect(now.card).toMatchObject({ id: `msg:${slackTs(START - 90_000)}`, text: 'Is the feed back?' })
+    expect(now.more).toBe(0)
+  })
+
   it('picking the channel you already follow keeps the session and its log', async () => {
     const s = await following()
     const first = (await (await s.follow()).json()) as { session: { id: string } }

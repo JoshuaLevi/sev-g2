@@ -109,6 +109,10 @@ export async function startSession(ctx: Ctx, channelId: unknown, notice: unknown
   const expiry = records.messageExpiry()
   const stored = history.filter((m) => !m.bot_id && (m.subtype === undefined || m.subtype === 'thread_broadcast')).map((m) => toStored(m, expiry)).filter((m): m is StoredMessage => m !== null)
   await Promise.all(stored.map((m) => records.putMessage(session.teamId, channelId, m)))
+  // The backfill holds no thread replies, so a question the wearer already answered in its thread
+  // would be a card again. Slack names who replied on the parent: those threads start as skipped.
+  const done = history.filter((m) => m.reply_users?.includes(connection.userId))
+  await Promise.all(done.map((m) => records.skip(session.id, `msg:${m.ts}`)))
   await records.setSession(ctx.deviceId, session)
   await records.log(session, { at: ctx.now, kind: 'start', text: `Started following #${channel.name}`, status: session.status })
   // With channel text going to Claude the channel is always told; otherwise the wearer chose on the lens.

@@ -57,6 +57,8 @@ export interface SlackHistoryMessage {
   readonly text?: string
   readonly thread_ts?: string
   readonly parent_user_id?: string
+  /** On a thread's parent in conversations.history: who replied in the thread (Slack lists up to five). */
+  readonly reply_users?: readonly string[]
 }
 
 export interface SlackUser {
