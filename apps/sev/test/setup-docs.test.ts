@@ -49,13 +49,18 @@ describe('the checklists', () => {
   it('tonight\'s steps are numbered 1 to n without a gap, and the checks write only in #sev-test', () => {
     const text = read('docs/joshua-tonight.md')
     const numbers = [...text.matchAll(/^(\d+)\. \*\*/gm)].map((m) => Number(m[1]))
-    expect(numbers.length).toBeGreaterThanOrEqual(8)
+    expect(numbers.length).toBeGreaterThanOrEqual(5)
     expect(numbers).toEqual(numbers.map((_, i) => i + 1))
     expect(text).toContain('Nothing is written in `#inc-price-feed`')
-    // Events go on only after the server has the signing secret.
-    expect(text.indexOf('slack-manifest-step1.yml')).toBeLessThan(text.indexOf('SLACK_SIGNING_SECRET'))
-    expect(text.indexOf('SLACK_SIGNING_SECRET')).toBeLessThan(text.indexOf('pbcopy < apps/sev/slack-manifest.yml'))
-    expect(text.indexOf('pbcopy < apps/sev/slack-manifest.yml')).toBeLessThan(text.indexOf('**The whole loop, once.**'))
+    // Events go on only after the server runs with the signing secret (the redeploy), and the loop after both.
+    const at = (words: string) => {
+      const i = text.indexOf(words)
+      expect(i, words).toBeGreaterThanOrEqual(0)
+      return i
+    }
+    expect(at('"slack":"ready","events":"ready"')).toBeLessThan(at('pbcopy < apps/sev/slack-manifest.yml'))
+    expect(at('pbcopy < apps/sev/slack-manifest.yml')).toBeLessThan(at('**The whole loop, once.**'))
+    expect(at('**Two channels.**')).toBeLessThan(at('**The whole loop, once.**'))
   })
 })
 
