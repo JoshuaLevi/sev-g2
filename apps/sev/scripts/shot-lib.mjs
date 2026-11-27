@@ -1,7 +1,6 @@
 // Headless Chrome over the DevTools protocol, for npm run shot:pages, shot:phone and site:images.
 // Emulation.setDeviceMetricsOverride gives a true phone width (a plain --window-size keeps the
 // layout at least 500 px wide). No Puppeteer or Playwright: Chrome and a WebSocket are enough.
-// The same helper as Margin's (apps/risk/scripts/shot-lib.mjs).
 import { spawn } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'

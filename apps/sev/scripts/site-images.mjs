@@ -5,7 +5,6 @@
 //                             demo/verify/phone-setup-390.png: run npm run shot:phone first
 // A quoted "{{file:<path>}}" in og.html becomes a data URI of that file (relative to apps/sev), so the
 // render needs no server and no network. Run npm run site:assets after it.
-// The same approach as Margin's (apps/risk/scripts/site-images.mjs).
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, extname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
