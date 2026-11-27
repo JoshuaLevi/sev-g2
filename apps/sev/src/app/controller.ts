@@ -18,7 +18,7 @@ import type { CardView, ChannelRow, NowView, ResolveResult, StatusView } from '.
 import { lensDraft } from '../../shared/template'
 import type { SevBackend } from '../backend'
 import type { Capture } from './capture'
-import { calmPage, cardPage, confirmPage, confirmParts, donePage, heardPage, listenPage, MENU, messagePage, noChannelsPage, NOTICE_CHOICES, NOTICE_REQUIRED, noticePage, pickPage, quietPage, RESOLVE_CHOICES, resolvedPage, resolvePage, setupPage, updatePage, type Header } from '../screens/pages'
+import { calmPage, cardPage, confirmPage, confirmParts, donePage, heardPage, listenPage, MENU, messagePage, noChannelsPage, NOTICE_CHOICES, NOTICE_REQUIRED, noticePage, pickPage, quietPage, RESOLVE_CHOICES, postedLines, resolvedPage, resolvePage, setupPage, updatePage, type Header } from '../screens/pages'
 
 export const POLL_CARD_MS = 3000
 export const POLL_CALM_MS = 5000
@@ -33,6 +33,8 @@ export const STALE_MS = 15_000
 export const HOLD_MS = 10_000
 /** A confirm card ignores taps this long after it appears: a post goes out as the wearer. */
 export const ARM_MS = 700
+/** The Posted page stays this long after its ring, long enough to read Slack's reference to the post. */
+export const POSTED_HOLD_MS = 2000
 const CONFIRMING: ReadonlySet<string> = new Set(['confirm', 'notice', 'resolve'])
 
 type StartTimer = (fn: () => void, ms: number) => () => void
@@ -104,7 +106,7 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
   let capture: Capture | null = null
   let heard = ''
   let resolved: ResolveResult | null = null
-  let done = { word: 'Posted', detail: '', frame: 0 }
+  let done = { word: 'Posted', detail: '', ref: ' ', frame: 0 }
   let message = { text: '', sub: '', hint: 'tap = back', back: 'session' as Mode }
   let lastInputAt = deps.now()
   let cancelPoll: (() => void) | null = null
@@ -275,7 +277,9 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
       const result = await backend.post({ cardId: p.cardId, kind: p.kind, text: p.text, threadTs: p.threadTs, status: p.status, idempotencyKey: p.key })
       pending = null
       releaseCard()
-      celebrate('Posted', `${clock(result.at, tz())} · as ${session()?.userName ?? 'you'}`)
+      // Slack's own reference to the message (its time to the second, the end of its permalink id).
+      const posted = postedLines(result.ts, session()?.userName ?? 'you', tz(), result.at, demo)
+      celebrate('Posted', posted.detail, posted.ref)
       void pullNow()
     } catch (error: unknown) {
       // No answer at all: Slack may have it already. A retry sends the same key, so the server
@@ -289,8 +293,8 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
     }
   }
 
-  function celebrate(word: string, detail: string): void {
-    done = { word, detail, frame: 0 }
+  function celebrate(word: string, detail: string, ref = ' '): void {
+    done = { word, detail, ref, frame: 0 }
     go('done')
     render()
     const step = (i: number) => {
@@ -305,7 +309,7 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
           lastInputAt = deps.now()
           render()
         }
-      }, i < CELEBRATION.length ? 220 : 900)
+      }, i < CELEBRATION.length ? 220 : POSTED_HOLD_MS)
     }
     step(1)
   }
@@ -611,7 +615,7 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
       case 'resolved':
         return resolved ? resolvedPage(resolved, tz(), demo) : messagePage('Resolved', ' ', 'tap = next', demo)
       case 'done':
-        return donePage(done.word, done.detail, CELEBRATION[Math.min(done.frame, CELEBRATION.length - 1)]!)
+        return donePage(done.word, done.detail, CELEBRATION[Math.min(done.frame, CELEBRATION.length - 1)]!, done.ref)
       case 'message':
         return messagePage(message.text, message.sub, message.hint, demo)
     }

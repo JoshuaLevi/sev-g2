@@ -39,7 +39,9 @@ export function eventBody(event: ReviewEvent): Record<string, unknown> {
   return { summary: event.summary.slice(0, 200), description: event.description.slice(0, 2000), start: when(event.start), end: when(event.end), transparency: 'opaque', reminders: { useDefault: true }, extendedProperties: { private: { madeBy: 'sev' } } }
 }
 
-export async function createEvent(fetcher: Fetch, token: string, event: ReviewEvent): Promise<{ id: string; link: string | null }> {
-  const answer = await googleJson<{ id?: string; htmlLink?: string }>(fetcher, 'Calendar', token, `${EVENTS_URL}?sendUpdates=none`, { method: 'POST', body: eventBody(event) })
-  return { id: answer.id ?? '', link: answer.htmlLink ?? null }
+/** The event as Calendar answered: its id, link and the start it stored (null when the answer has none). */
+export async function createEvent(fetcher: Fetch, token: string, event: ReviewEvent): Promise<{ id: string; link: string | null; start: number | null }> {
+  const answer = await googleJson<{ id?: string; htmlLink?: string; start?: { dateTime?: string } }>(fetcher, 'Calendar', token, `${EVENTS_URL}?sendUpdates=none`, { method: 'POST', body: eventBody(event) })
+  const start = Date.parse(answer.start?.dateTime ?? '')
+  return { id: answer.id ?? '', link: answer.htmlLink ?? null, start: Number.isFinite(start) ? start : null }
 }

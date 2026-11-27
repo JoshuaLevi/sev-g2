@@ -143,9 +143,9 @@ First, without glasses: `npm run smoke:live` passes ([docs/joshua-tonight.md](do
 
 1. Open Sev with the phone unlocked; it shows `Follow which incident?`. Tap `#inc-price-feed`, then `Post notice` (or `No notice`).
 2. From the second account in Slack: `@Joshua ETA?` in `#inc-price-feed`. Start a stopwatch. The card should be on the lens within 5 s (Slack's event plus one 3-5 s poll). In the Vercel logs: `slack event stored in <ms> ms` (well under 3000).
-3. Tap, `Post`: the reply is in the thread, as you. The card is gone.
+3. Tap, `Post`: the reply is in the thread, as you. The card is gone. The lens shows `Posted`, the reply's time to the second and `Slack link p...` with six digits; Copy link on the reply in Slack ends its `p` number with the same digits.
 4. Wait for the update timer (or tap the calm page), Speak, say a sentence, check the Claude draft on the confirm card, Post.
-5. Menu > Resolve incident > Create both: a Google Doc, a review slot, one Slack message with both, and `This incident's data is deleted`.
+5. Menu > Resolve incident > Create both: a Google Doc, a review slot and one Slack message with both. The lens shows the Doc's title as Drive stored it, `Review <day> <time> on your calendar`, `Posted in Slack <time> · link p...<digits>` for the Resolved message, and `Data deleted · tap = next incident`.
 
 ## Optional: let jurors connect their own Slack workspace
 

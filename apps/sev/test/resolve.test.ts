@@ -10,6 +10,9 @@ import { CHANNEL, MAYA, message, TEAM, WEARER } from './slack-fixtures'
 const ACCESS = 'ya29.ACCESS-not-real'
 const REFRESH = '1//REFRESH-not-real'
 const DOC_URL = 'https://docs.google.com/document/d/doc123/edit'
+const DOC_TITLE = 'Postmortem draft: #inc-price-feed (Mon 23 Nov)'
+/** The ts Slack gives the Resolved message in the first test. */
+const RESOLVED_TS = '1795443582.000317'
 
 async function connectGoogle(s: Harness) {
   s.http.on('oauth2.googleapis.com/token', { json: { access_token: ACCESS, refresh_token: REFRESH, expires_in: 3600, scope: 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/calendar.freebusy https://www.googleapis.com/auth/calendar.events.owned', token_type: 'Bearer' } })
@@ -32,8 +35,9 @@ async function incident() {
   await s.post('/api/me/post', { cardId: 'update', kind: 'update', text: '*Identified* · Bad config, rolling back · Next update 14:30', threadTs: null, status: 'identified', idempotencyKey: 'idem-upd-00001' })
   s.clock.now += 33 * 60_000
   s.http.on('www.googleapis.com/calendar/v3/freeBusy', { json: { kind: 'calendar#freeBusy', calendars: { primary: { busy: [{ start: '2026-11-24T08:00:00Z', end: '2026-11-24T09:30:00Z' }] } } } })
-  s.http.on('www.googleapis.com/calendar/v3/calendars/primary/events', { json: { id: 'ev1', htmlLink: 'https://calendar.google.com/event?eid=ev1' } })
-  s.http.on('www.googleapis.com/upload/drive/v3/files', { json: { id: 'doc123', webViewLink: DOC_URL } })
+  // As Google answers: Calendar echoes the stored start in the event's own zone, Drive the stored name.
+  s.http.on('www.googleapis.com/calendar/v3/calendars/primary/events', { json: { id: 'ev1', htmlLink: 'https://calendar.google.com/event?eid=ev1', start: { dateTime: '2026-11-24T10:30:00+01:00', timeZone: 'Europe/Amsterdam' } } })
+  s.http.on('www.googleapis.com/upload/drive/v3/files', { json: { id: 'doc123', name: DOC_TITLE, webViewLink: DOC_URL } })
   s.http.on('openrouter.ai', completion('{"summary":"The price feed served stale prices; the commander identified a bad config and rolled it back.","impact":"Not stated in the updates","questions":["How did the config change pass review?"]}'))
   return s
 }
@@ -58,10 +62,14 @@ describe('google sign-in', () => {
 describe('resolve', () => {
   it('makes the doc from your own posts only, a review slot, one Slack message, and deletes the session', async () => {
     const s = await incident()
+    s.http.on('slack.com/api/chat.postMessage', () => slackOk({ channel: CHANNEL, ts: RESOLVED_TS }))
     const r = await s.post('/api/me/resolve', { createDoc: true, createReview: true, idempotencyKey: 'idem-resolve-01' })
     expect(r.status).toBe(200)
-    const result = (await r.json()) as { duration: string; docUrl: string; review: { start: number; link: string }; posted: boolean; problems: string[] }
-    expect(result).toMatchObject({ duration: '48m', docUrl: DOC_URL, posted: true, problems: [] })
+    const result = (await r.json()) as { duration: string; docUrl: string; docTitle: string; review: { start: number; link: string }; posted: boolean; postedTs: string; problems: string[] }
+    expect(result).toMatchObject({ duration: '48m', docUrl: DOC_URL, docTitle: DOC_TITLE, posted: true, problems: [] })
+    // What the lens shows comes from the services' answers: the start Calendar stored, the ts Slack gave the Resolved message.
+    expect(result.review).toEqual({ start: Date.parse('2026-11-24T10:30:00+01:00'), link: 'https://calendar.google.com/event?eid=ev1' })
+    expect(result.postedTs).toBe(RESOLVED_TS)
 
     // Claude saw the session log, not the channel's words.
     const prompt = JSON.stringify(s.http.json(s.http.to('openrouter.ai').at(-1)).messages)
@@ -70,6 +78,7 @@ describe('resolve', () => {
 
     // Drive: a multipart upload that becomes a Google Doc.
     const upload = s.http.to('upload/drive/v3/files')[0]!
+    expect(upload.url).toContain('fields=id,name,webViewLink')
     expect(upload.headers['content-type']).toMatch(/^multipart\/related; boundary=sev-/)
     expect(upload.body).toContain('"mimeType":"application/vnd.google-apps.document"')
     expect(upload.body).toContain('Postmortem draft: #inc-price-feed')
@@ -90,7 +99,7 @@ describe('resolve', () => {
     const last = form(s.http.to('chat.postMessage').at(-1))
     expect(last.channel).toBe(CHANNEL)
     expect(last.thread_ts).toBeUndefined()
-    expect(last.text).toBe(`*Resolved* after 48m. Postmortem draft: <${DOC_URL}|Google Doc>. Review: Tue 24 Nov 10:30 (on Joshua's calendar; invites to follow).`)
+    expect(last.text).toBe(`*Resolved* after 48m. Doc: <${DOC_URL}|${DOC_TITLE}>. Review: Tue 24 Nov 10:30 (on Joshua's calendar; invites to follow).`)
 
     // Gone: session, log, follow and the channel's messages.
     const left = (await s.store.list('sev:')).map((x) => x.key)
@@ -99,6 +108,16 @@ describe('resolve', () => {
     const posts = s.http.to('chat.postMessage').length
     expect(((await (await s.post('/api/me/resolve', { createDoc: true, createReview: true, idempotencyKey: 'idem-resolve-01' })).json()) as { docUrl: string }).docUrl).toBe(DOC_URL)
     expect(s.http.to('chat.postMessage')).toHaveLength(posts)
+  })
+
+  it('without a stored name or start in Google\'s answer, nothing is made up: the slot asked for, a plain Doc link', async () => {
+    const s = await incident()
+    s.http.on('www.googleapis.com/calendar/v3/calendars/primary/events', { json: { id: 'ev1' } })
+    s.http.on('www.googleapis.com/upload/drive/v3/files', { json: { id: 'doc123', webViewLink: DOC_URL } })
+    s.http.on('slack.com/api/chat.postMessage', () => slackOk({ channel: CHANNEL }))
+    const result = (await (await s.post('/api/me/resolve', { createDoc: true, createReview: true, idempotencyKey: 'idem-resolve-08' })).json()) as { docTitle: string | null; review: { start: number; link: string | null }; posted: boolean; postedTs: string | null }
+    expect(result).toMatchObject({ docTitle: null, review: { start: Date.parse('2026-11-24T09:30:00.000Z'), link: null }, posted: true, postedTs: null })
+    expect(form(s.http.to('chat.postMessage').at(-1)).text).toContain(`Postmortem draft: <${DOC_URL}|Google Doc>.`)
   })
 
   it('includes channel text only with the admin switch on', async () => {

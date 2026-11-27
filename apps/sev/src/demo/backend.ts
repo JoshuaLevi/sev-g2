@@ -7,7 +7,7 @@ import { lastOwnTopLevel, pickCards } from '../../shared/rules'
 import { defaultSettings } from '../../shared/settings'
 import { nextWorkingDays } from '../../shared/slots'
 import { DEFAULT_TEMPLATE, renderReply, renderUpdate } from '../../shared/template'
-import { clock, MINUTE, zonedTime } from '../../shared/time'
+import { clock, dayLabel, MINUTE, zonedTime } from '../../shared/time'
 import type { ChannelRow, Draft, NowView, Settings, StatusView } from '../../shared/types'
 import type { SevBackend } from '../backend'
 
@@ -124,7 +124,8 @@ export function createDemoBackend(now: () => number, wait: (ms: number) => Promi
       const s = open()
       await sleep(1500, wait)
       const day = nextWorkingDays(now(), 1, settings.tz)[0]!
-      const result = { ok: true as const, duration: elapsed(s.startedAt, now()), docUrl: 'https://docs.google.com/document/d/DEMO', review: { start: zonedTime(day, 10, 0, settings.tz), link: null }, posted: true, problems: [] }
+      // Nothing reaches Slack in DEMO, so there is no Slack reference to show (postedTs null).
+      const result = { ok: true as const, duration: elapsed(s.startedAt, now()), docUrl: 'https://docs.google.com/document/d/DEMO', docTitle: `Postmortem draft: #${s.channelName} (${dayLabel(s.startedAt, settings.tz)})`, review: { start: zonedTime(day, 10, 0, settings.tz), link: null }, posted: true, postedTs: null, problems: [] }
       session = null
       own = []
       return result

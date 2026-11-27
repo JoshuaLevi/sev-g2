@@ -68,6 +68,7 @@ function harness(backend?: SevBackend | ((demo: ReturnType<typeof createDemoBack
 
 const tap: Gesture = { type: 'tap' }
 const down: Gesture = { type: 'swipe', dir: 'down' }
+const texts = (spec: ScreenSpec) => spec.containers.filter((c): c is TextSpec => c.kind === 'text' && !c.capture)
 
 describe('lens flow (DEMO)', () => {
   it('walks a whole incident: follow, answer, update by voice, resolve', async () => {
@@ -97,6 +98,7 @@ describe('lens flow (DEMO)', () => {
     expect(h.text('note')).toBe('Tap default · no AI')
     await h.input(tap)
     expect(h.screen().name).toBe('done')
+    expect(h.text('ref')).toBe('DEMO · nothing sent to Slack')
     await h.advance(3000)
     // The update falls due 30 s into the DEMO session.
     await h.advance(30_000)
@@ -122,10 +124,48 @@ describe('lens flow (DEMO)', () => {
     await h.input(tap)
     await h.advance(2000)
     expect(h.screen().name).toBe('resolved')
-    expect(h.text('gone')).toBe("This incident's data is deleted")
+    expect(h.text('posted')).toBe('DEMO · nothing sent to Slack')
+    expect(h.text('hint')).toBe('Data deleted · tap = next incident')
     await h.input(tap)
     expect(h.screen().name).toBe('pick')
     expect(h.lines.filter((l) => l.startsWith('warn') || l.startsWith('error'))).toEqual([])
+  })
+
+  it('after a post and after resolve the lens shows the references Slack and Google returned', async () => {
+    // A live backend (no DEMO) whose answers carry what Slack and Google return.
+    const POST_TS = '1795440667.004211'
+    const RESOLVED_TS = '1795443582.000317'
+    const h = harness((d) => ({
+      ...d,
+      demo: false,
+      post: async (r) => ({ ...(await d.post(r)), ts: POST_TS }),
+      resolve: async (r) => ({ ...(await d.resolve(r)), docTitle: 'Postmortem draft: #inc-price-feed (Mon 23 Nov)', review: { start: Date.UTC(2026, 10, 24, 9, 30), link: 'https://calendar.google.com/event?eid=ev1' }, postedTs: RESOLVED_TS }),
+    }))
+    await h.demo.saveSettings({ tz: 'Europe/Amsterdam' })
+    await h.controller.boot()
+    await h.input({ type: 'select', index: 0 })
+    await h.input(tap)
+    await h.advance(8000)
+    await h.input(tap)
+    expect(h.screen().name).toBe('confirm-reply')
+    await h.input(tap)
+    expect(h.screen().name).toBe('done')
+    expect(h.text('word')).toBe('Posted')
+    expect(h.text('detail')).toBe('14:31:07 · as Sam')
+    expect(h.text('ref')).toBe('Slack link p...004211')
+    // Readable: still there 2 s after the tap, then back to the session.
+    await h.advance(2000)
+    expect(h.screen().name).toBe('done')
+    await h.advance(1000)
+    expect(h.screen().name).not.toBe('done')
+    await h.input({ type: 'menu', itemId: MENU.resolve })
+    await h.input(tap)
+    await h.advance(2000)
+    expect(h.screen().name).toBe('resolved')
+    expect(h.text('doc')).toBe('Postmortem draft: #inc-price-feed (Mon 23 Nov)')
+    expect(h.text('rev')).toBe('Review Tue 24 Nov 10:30 on your calendar')
+    expect(h.text('posted')).toBe('Posted in Slack 15:19:42 · link p...000317')
+    expect(texts(h.screen()).some((t) => t.content.includes('DEMO'))).toBe(false)
   })
 
   it('cancel on the confirm card posts nothing', async () => {
