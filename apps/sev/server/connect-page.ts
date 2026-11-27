@@ -5,8 +5,6 @@
 import { APP_NAME } from '../shared/brand'
 import { escapeHtml, sitePage } from './site/page'
 
-export { escapeHtml }
-
 /** A sign-in page in the site's frame: the heading and its lead in the hi-vis field, `body` (HTML the caller escaped) in a narrow panel. */
 function connectPage(title: string, heading: string, lead: string | null, body: string): string {
   return sitePage({
