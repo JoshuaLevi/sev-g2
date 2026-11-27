@@ -22,6 +22,7 @@ section h2{display:flex;align-items:center;gap:var(--s-3);margin-bottom:var(--s-
 section h2 .n{display:inline-grid;place-items:center;flex:none;width:36px;height:36px;border:2px solid var(--ink);border-radius:var(--r-tag);background:var(--vis);font-size:22px;line-height:1;font-variant-numeric:tabular-nums}
 section>p,section>ul,section>div,section>label,section>input,section>select,section>textarea{margin-top:var(--s-3)}
 section>h2+*{margin-top:0}
+section div:not(.row)>*+*{margin-top:var(--s-3)}
 section p{max-width:34em}
 section ul{padding-left:20px}
 section li+li{margin-top:var(--s-2)}
