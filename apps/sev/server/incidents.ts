@@ -303,6 +303,7 @@ async function resolveNow(ctx: Ctx, request: Partial<ResolveRequest>): Promise<R
   await records.log(session, { at: ctx.now, kind: 'resolve', text: `Resolved after ${duration}`, status: 'resolved' })
   const problems: string[] = []
   let docUrl: string | null = null
+  let docTitle: string | null = null
   let review: ResolveResult['review'] = null
   const token = request.createDoc || request.createReview ? await google?.accessToken(ctx.deviceId).catch((e: unknown) => (problems.push(e instanceof Error ? e.message : 'Google failed'), null)) : null
   if ((request.createDoc || request.createReview) && !token && problems.length === 0) problems.push(google ? 'Google is not connected' : 'Google is not set up on the server')
@@ -312,7 +313,9 @@ async function resolveNow(ctx: Ctx, request: Partial<ResolveRequest>): Promise<R
       const input = { session, log, endedAt: ctx.now, tz, channel: await channelLines(ctx, session, settings) }
       const summary = await writeSummary(ctx.services.ai, ctx.services.model, input)
       if (!summary) problems.push('Claude wrote no summary; the doc has the timeline')
-      docUrl = (await createDoc(fetch, token, `Postmortem draft: #${session.channelName} (${dayLabel(session.startedAt, tz)})`, postmortemHtml(input, summary))).url
+      const doc = await createDoc(fetch, token, `Postmortem draft: #${session.channelName} (${dayLabel(session.startedAt, tz)})`, postmortemHtml(input, summary))
+      docUrl = doc.url
+      docTitle = doc.url ? doc.name : null
     } catch (error: unknown) {
       problems.push(error instanceof ServiceError ? error.message : 'The postmortem draft failed')
     }
@@ -326,24 +329,32 @@ async function resolveNow(ctx: Ctx, request: Partial<ResolveRequest>): Promise<R
       if (!slot) problems.push('No free 30 minutes in the next three working days')
       else {
         const event = await createEvent(fetch, token, { summary: `Postmortem review: #${session.channelName}`, description: `Review of the incident in #${session.channelName} (${duration}).${docUrl ? `\nDraft: ${docUrl}` : ''}\nMade by Sev; invite the team yourself.`, start: slot.start, end: slot.end, tz })
-        review = { start: slot.start, link: event.link }
+        // The start Calendar stored is what the lens and Slack show; the slot asked for only if Calendar named none.
+        review = { start: event.start ?? slot.start, link: event.link }
       }
     } catch (error: unknown) {
       problems.push(error instanceof ServiceError ? error.message : 'The review slot failed')
     }
   }
-  const parts = [`*Resolved* after ${duration}.`, docUrl ? `Postmortem draft: <${docUrl}|Google Doc>.` : '', review ? `Review: ${dayLabel(review.start, tz)} ${clock(review.start, tz)} (on ${escapeSlack(session.userName)}'s calendar; invites to follow).` : '']
+  const parts = [`*Resolved* after ${duration}.`, docUrl ? docLink(docUrl, docTitle) : '', review ? `Review: ${dayLabel(review.start, tz)} ${clock(review.start, tz)} (on ${escapeSlack(session.userName)}'s calendar; invites to follow).` : '']
   let posted = false
+  let postedTs: string | null = null
   try {
-    await guarded(ctx, () => api.postMessage(session.channelId, parts.filter(Boolean).join(' ')))
+    const answer = await guarded(ctx, () => api.postMessage(session.channelId, parts.filter(Boolean).join(' ')))
     posted = true
+    postedTs = TS.test(answer.ts) ? answer.ts : null
   } catch (error: unknown) {
     problems.push(error instanceof ServiceError ? `Not posted: ${error.message}` : 'Not posted in Slack')
   }
-  const result: ResolveResult = { ok: true, duration, docUrl, review, posted, problems }
+  const result: ResolveResult = { ok: true, duration, docUrl, docTitle, review, posted, postedTs, problems }
   await endSession(ctx, session)
   ctx.log(`resolved after ${duration}: doc ${docUrl ? 'made' : 'none'}, review ${review ? 'made' : 'none'}, ${problems.length} problem(s)`)
   return result
+}
+
+/** The Doc in the Resolved message, named by the title Drive stored, so Slack and the lens show the same words. */
+export function docLink(url: string, title: string | null): string {
+  return title ? `Doc: <${url}|${escapeSlack(title).replace(/\|/g, '/')}>.` : `Postmortem draft: <${url}|Google Doc>.`
 }
 
 /** Deletes the session, its log and skips, and the channel's messages when no other device follows it. */

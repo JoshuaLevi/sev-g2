@@ -1,4 +1,5 @@
-// Copied from apps/work/shared/time.ts (Cue), unchanged: time words and zone arithmetic. Pure.
+// Copied from apps/work/shared/time.ts (Cue), plus clockSeconds for a Slack message's own time:
+// time words and zone arithmetic. Pure.
 
 export const MINUTE = 60_000
 export const HOUR = 60 * MINUTE
@@ -29,6 +30,11 @@ export function safeZone(tz: string | null | undefined): string | undefined {
 /** 14:05 */
 export function clock(ms: number, tz?: string): string {
   return formatter(tz, { hour: '2-digit', minute: '2-digit', hour12: false }).format(ms)
+}
+
+/** 14:05:07 */
+export function clockSeconds(ms: number, tz?: string): string {
+  return formatter(tz, { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(ms)
 }
 
 /** Mon 23 Nov */

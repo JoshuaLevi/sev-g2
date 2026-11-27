@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { validateSpec } from '@headsup/core/screens/limits'
 import type { ScreenSpec, TextSpec } from '@headsup/core/screens/spec'
 import type { Session } from '../shared/incident'
-import { cadenceRingKey, calmPage, cardPage, channelRowText, CONFIRM_LINES, confirmPage, confirmParts, donePage, heardPage, listenPage, messagePage, noChannelsPage, noticePage, pickPage, quietPage, resolvedPage, resolvePage, SESSION_MENU, setupPage, TILE, updatePage, type Header } from '../src/screens/pages'
+import { cadenceRingKey, calmPage, cardPage, channelRowText, CONFIRM_LINES, confirmPage, confirmParts, DEMO_NO_SLACK, donePage, heardPage, listenPage, messagePage, noChannelsPage, noticePage, pickPage, postedLines, quietPage, resolvedPage, resolvePage, SESSION_MENU, setupPage, TILE, updatePage, type Header } from '../src/screens/pages'
 import { charsFor, textWidth } from '../src/screens/kit'
 import { followNotice } from '../shared/defaults'
 import { ACTION_MAX, IMPACT_MAX, spokenFallback } from '../server/claude/format'
@@ -18,6 +18,8 @@ const MISSING = /[░▓▀✓✔⏸⏱…]/
 const T0 = Date.UTC(2026, 10, 23, 13, 0, 0)
 const session: Session = { id: 's', teamId: 'T', channelId: 'C', channelName: 'inc-price-feed-with-a-very-long-channel-name-indeed', userId: 'U', userName: 'Joshua Levi-Supercalifragilistic', status: 'investigating', startedAt: T0 - 23 * 60_000, cadenceMin: 15, lastUpdateAt: null, updateSnoozedUntil: null }
 const h: Header = { session, due: T0 + 4 * 60_000, now: T0 }
+/** A ts as Slack returns it: 14:31:07 in Amsterdam on the T0 day. */
+const SLACK_TS = '1795440667.004211'
 
 function checkFits(spec: ScreenSpec) {
   expect(validateSpec(spec), spec.name).toEqual([])
@@ -50,8 +52,9 @@ const allPages = (demo: boolean): ScreenSpec[] => [
   heardPage(LONG, demo),
   resolvePage({ channel: session.channelName, duration: '2h 05m', userName: session.userName, google: true, choice: 2, busy: false }, demo),
   resolvePage({ channel: 'inc-x', duration: '48m', userName: 'Joshua', google: false, choice: 0, busy: true }, demo),
-  resolvedPage({ ok: true, duration: '48m', docUrl: 'https://docs.google.com/x', review: { start: T0 + 86_400_000, link: null }, posted: true, problems: [LONG, LONG] }, 'Europe/Amsterdam', demo),
-  donePage('Posted', `14:31 · as ${session.userName}`, 'done-2'),
+  resolvedPage({ ok: true, duration: '48m', docUrl: 'https://docs.google.com/x', docTitle: `Postmortem draft: #${session.channelName} (Mon 23 Nov)`, review: { start: T0 + 86_400_000, link: null }, posted: true, postedTs: SLACK_TS, problems: [LONG, LONG] }, 'Europe/Amsterdam', demo),
+  resolvedPage({ ok: true, duration: '48m', docUrl: null, docTitle: null, review: null, posted: false, postedTs: null, problems: [LONG] }, 'Europe/Amsterdam', demo),
+  donePage('Posted', `14:31:07 · as ${session.userName}`, 'done-2', demo ? DEMO_NO_SLACK : 'Slack link p...004211'),
   messagePage(LONG, LONG, 'tap = back', demo),
 ]
 
@@ -62,7 +65,7 @@ describe('lens pages', () => {
   })
 
   it('DEMO says so on every page that has text', () => {
-    for (const page of allPages(true).filter((p) => p.name !== 'done')) expect(texts(page).some((t) => t.content.includes('DEMO')), page.name).toBe(true)
+    for (const page of allPages(true)) expect(texts(page).some((t) => t.content.includes('DEMO')), page.name).toBe(true)
     for (const page of allPages(false)) expect(texts(page).some((t) => t.content.includes('DEMO')), page.name).toBe(false)
   })
 
@@ -120,6 +123,39 @@ describe('lens pages', () => {
     expect(cadenceRingKey({ session: { ...session, cadenceMin: 60 }, due: T0 + 40 * MIN, now: T0 }, 56)).toBe('ring-56-counting-667-40')
     // At most one image per minute: 60 one-second steps give at most two keys.
     expect(new Set(Array.from({ length: 60 }, (_, i) => key(due - 10 * MIN + i * 1000))).size).toBeLessThanOrEqual(2)
+  })
+
+  it('the Posted page names the post by Slack\'s own reference: its time to the second and its link digits', () => {
+    const posted = postedLines(SLACK_TS, 'Joshua', 'Europe/Amsterdam', T0, false)
+    expect(posted).toEqual({ detail: '14:31:07 · as Joshua', ref: 'Slack link p...004211' })
+    const page = donePage('Posted', posted.detail, 'done-4', posted.ref)
+    const byName = Object.fromEntries(texts(page).map((t) => [t.name, t]))
+    expect(byName.word!.content).toBe('Posted')
+    expect(byName.detail!.content).toBe('14:31:07 · as Joshua')
+    expect(byName.ref!.content).toBe('Slack link p...004211')
+    checkFits(page)
+    // No ts from Slack: the server clock's minute, and no reference at all rather than a made-up one.
+    expect(postedLines('', 'Joshua', 'Europe/Amsterdam', T0 + 31 * 60_000, false)).toEqual({ detail: '14:31 · as Joshua', ref: ' ' })
+    // DEMO never reaches Slack and says so.
+    expect(postedLines(SLACK_TS, 'Sam', 'Europe/Amsterdam', T0, true).ref).toBe('DEMO · nothing sent to Slack')
+  })
+
+  it('the resolved page shows the Doc title Drive stored, the review slot and the Resolved message in Slack', () => {
+    const result = { ok: true as const, duration: '48m', docUrl: 'https://docs.google.com/document/d/doc123/edit', docTitle: 'Postmortem draft: #inc-price-feed (Mon 23 Nov)', review: { start: Date.UTC(2026, 10, 24, 9, 30), link: null }, posted: true, postedTs: SLACK_TS, problems: [] }
+    const page = resolvedPage(result, 'Europe/Amsterdam', false)
+    const byName = Object.fromEntries(texts(page).map((t) => [t.name, t.content]))
+    expect(byName.title).toBe('Resolved · 48m')
+    expect(byName.doc).toBe('Postmortem draft: #inc-price-feed (Mon 23 Nov)')
+    expect(byName.rev).toBe('Review Tue 24 Nov 10:30 on your calendar')
+    expect(byName.posted).toBe('Posted in Slack 14:31:07 · link p...004211')
+    expect(byName.hint).toBe('Data deleted · tap = next incident')
+    checkFits(page)
+    // What failed says so, and nothing stands in for a reference a service did not give.
+    const failed = resolvedPage({ ...result, docUrl: null, docTitle: null, review: null, posted: false, postedTs: null, problems: ['Not posted: Slack said ratelimited'] }, 'Europe/Amsterdam', false)
+    const f = Object.fromEntries(texts(failed).map((t) => [t.name, t.content]))
+    expect([f.doc, f.rev, f.posted, f.prob]).toEqual([' ', ' ', 'Not posted in Slack', 'Not done: Not posted: Slack said ratelimited'])
+    expect(Object.fromEntries(texts(resolvedPage({ ...result, postedTs: null }, 'Europe/Amsterdam', false)).map((t) => [t.name, t.content])).posted).toBe('Resolved message posted in Slack')
+    expect(Object.fromEntries(texts(resolvedPage({ ...result, postedTs: null }, 'Europe/Amsterdam', true)).map((t) => [t.name, t.content])).posted).toBe(DEMO_NO_SLACK)
   })
 
   it('the menu fits: at most 10 items of at most 32 bytes', () => {

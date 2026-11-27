@@ -9,6 +9,7 @@ import type { ContainerSpec, ListSpec, MenuItemSpec, ScreenSpec } from '@headsup
 import { APP_NAME } from '../../shared/brand'
 import { dueWords, elapsed, STATUS_LABEL, type Session } from '../../shared/incident'
 import { ago, clock, dayLabel, MINUTE } from '../../shared/time'
+import { slackRef } from '../../shared/slack-ref'
 import { lensDraft } from '../../shared/template'
 import type { ChannelRow, ResolveResult } from '../../shared/types'
 import { alignRight, box, charsFor, choiceRow, demoLabel, dots, fitBytes, fitLines, lensText, page, rows } from './kit'
@@ -316,30 +317,57 @@ export function resolvePage(r: ResolveText, demo: boolean): ScreenSpec {
   ])
 }
 
-/** S9: what happened, and that the incident's data is gone. */
+/** DEMO never reaches Slack: the line that would carry Slack's reference says so instead. */
+export const DEMO_NO_SLACK = 'DEMO · nothing sent to Slack'
+
+/** "Posted in Slack 15:19:42 · link p...654321": the Resolved message as Slack numbered it. */
+export function resolvedSlackLine(result: ResolveResult, tz: string | undefined, demo: boolean): string {
+  if (!result.posted) return 'Not posted in Slack'
+  const ref = slackRef(result.postedTs, tz)
+  if (ref) return `Posted in Slack ${ref.time} · link ${ref.link}`
+  return demo ? DEMO_NO_SLACK : 'Resolved message posted in Slack'
+}
+
+/**
+ * S9: what was made, each by the reference its service gave: the Doc's title as Drive stored
+ * it, the review slot Calendar stored, the Resolved message's Slack time and link digits. Then
+ * that the incident's data is gone.
+ */
 export function resolvedPage(result: ResolveResult, tz: string | undefined, demo: boolean): ScreenSpec {
-  const done = [result.docUrl ? 'Doc' : '', result.review ? 'review' : ''].filter(Boolean).join(' + ')
-  const posted = result.posted ? (done ? `${done} posted in the channel` : 'Resolved message posted') : 'Not posted in Slack'
+  const doc = result.docTitle ?? (result.docUrl ? 'Postmortem draft in your Drive' : ' ')
   return page('resolved', [
     line(1, 'title', R[0], demoLabel(`Resolved · ${result.duration}`, demo), 4),
-    line(2, 'posted', R[1], posted, 3),
+    line(2, 'doc', R[1], doc, 3),
     line(3, 'rev', R[2], result.review ? `Review ${dayLabel(result.review.start, tz)} ${clock(result.review.start, tz)} on your calendar` : ' ', 3),
-    line(4, 'gone', R[3], "This incident's data is deleted", 2),
+    line(4, 'posted', R[3], resolvedSlackLine(result, tz, demo), 3),
     lines(5, 'prob', R[4], 2, result.problems.length > 0 ? `Not done: ${result.problems.join('; ')}` : ' ', 2),
-    line(6, 'hint', R[6], 'tap = pick the next incident', 1),
+    line(6, 'hint', R[6], 'Data deleted · tap = next incident', 1),
   ])
 }
 
 export const FRAME_X = 216
 export const FRAME_Y = 4
 
-/** "Posted 14:31": the celebration ring with the word under it. */
-export function donePage(word: string, detail: string, frameKey: string): ScreenSpec {
+/** "14:31:07 · as Joshua" and "Slack link p...123456" under Posted: the post as Slack numbered it. */
+export function postedLines(ts: string, userName: string, tz: string | undefined, fallbackAt: number, demo: boolean): { detail: string; ref: string } {
+  const ref = slackRef(ts, tz)
+  return { detail: `${ref?.time ?? clock(fallbackAt, tz)} · as ${userName}`, ref: demo ? DEMO_NO_SLACK : ref ? `Slack link ${ref.link}` : ' ' }
+}
+
+/** "Posted", "14:31:07 · as Joshua", "Slack link p...123456": the celebration ring with the words under it. */
+export function donePage(word: string, detail: string, frameKey: string, ref = ' '): ScreenSpec {
   const centred = (s: string, perChar: number) => Math.max(0, Math.round(288 - (s.length * perChar) / 2) - 6)
   const text = fitLines(lensText(detail), W, 1)
+  const refText = fitLines(lensText(ref), W, 1)
   const wordX = centred(word, 14)
   const lineX = centred(text, 12)
-  return page('done', [image(1, 'frame', FRAME_X, FRAME_Y, 144, 144, frameKey), box(2, 'word', wordX, R[4] - 8, W - wordX, LINE, word, 4), box(3, 'detail', lineX, R[5], W - lineX, LINE, text, 2)])
+  const refX = centred(refText, 12)
+  return page('done', [
+    image(1, 'frame', FRAME_X, FRAME_Y, 144, 144, frameKey),
+    box(2, 'word', wordX, R[4] - 8, W - wordX, LINE, word, 4),
+    box(3, 'detail', lineX, R[5], W - lineX, LINE, text, 2),
+    box(4, 'ref', refX, R[6], W - refX, LINE, refText, 2),
+  ])
 }
 
 export function messagePage(message: string, sub: string, hint: string, demo: boolean): ScreenSpec {

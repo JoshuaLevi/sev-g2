@@ -94,6 +94,7 @@ export interface PostRequest {
 
 export interface PostResult {
   readonly ok: true
+  /** The ts Slack returned for the message: the lens shows its time and permalink digits. */
   readonly ts: string
   readonly at: number
   readonly duplicate: boolean
@@ -118,8 +119,13 @@ export interface ResolveResult {
   readonly ok: true
   readonly duration: string
   readonly docUrl: string | null
+  /** The Doc's title as Drive stored it; null when Drive named none (or there is no Doc). */
+  readonly docTitle: string | null
+  /** start: the review event's start as Calendar stored it. */
   readonly review: { readonly start: number; readonly link: string | null } | null
   readonly posted: boolean
+  /** The ts Slack returned for the Resolved message (its permalink id without the "p"); null when Slack gave none. */
+  readonly postedTs: string | null
   /** Parts that failed, in words (the rest still happened). */
   readonly problems: readonly string[]
 }
