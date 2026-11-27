@@ -6,6 +6,7 @@ import type { Pairing } from '@headsup/server/pairing'
 import { connectForm, resultPage, type Service } from '../connect-page'
 import { describe } from '../errors'
 import { createLimiter } from '../limits'
+import { sendPage } from '../site/page'
 import type { Services } from '../services'
 import { handleSlackEvent } from '../slack/events'
 
@@ -37,49 +38,49 @@ export function publicRoutes(deps: PublicDeps) {
     service === 'slack' ? (services.slack ? null : `Slack is not set up: ${services.slackProblem ?? 'see SETUP.md'}`) : services.google ? null : 'Google is not set up: the server needs GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, PUBLIC_URL and SEV_TOKEN_KEY (see SETUP.md).'
 
   for (const service of ['slack', 'google'] as const) {
-    app.get(`/api/${service}/connect`, (c) => c.html(connectForm(service, (c.req.query('code') ?? '').slice(0, 8))))
+    app.get(`/api/${service}/connect`, (c) => sendPage(c, connectForm(service, (c.req.query('code') ?? '').slice(0, 8))))
 
     app.post(`/api/${service}/connect`, async (c) => {
       const problem = ready(service)
-      if (problem) return c.html(resultPage(service, false, `${service === 'slack' ? 'Slack' : 'Google'} is not set up`, problem), 503)
-      if (!codeTries.allow(clientKey(c))) return c.html(connectForm(service, '', 'Too many tries. Wait ten minutes and use a fresh code.'), 429)
+      if (problem) return sendPage(c, resultPage(service, false, `${service === 'slack' ? 'Slack' : 'Google'} is not set up`, problem), 503)
+      if (!codeTries.allow(clientKey(c))) return sendPage(c, connectForm(service, '', 'Too many tries. Wait ten minutes and use a fresh code.'), 429)
       const form = await c.req.parseBody().catch(() => ({}) as Record<string, unknown>)
       const code = typeof form.code === 'string' ? form.code : ''
       const deviceId = await deps.pairing.redeem(code, deps.now())
-      if (!deviceId) return c.html(connectForm(service, '', 'That code is not valid. Codes last 10 minutes and work once; get a fresh one on the phone page.'), 400)
+      if (!deviceId) return sendPage(c, connectForm(service, '', 'That code is not valid. Codes last 10 minutes and work once; get a fresh one on the phone page.'), 400)
       return c.redirect(service === 'slack' ? await services.slack!.start(deviceId) : await services.google!.start(deviceId), 302)
     })
   }
 
   app.get('/api/slack/callback', async (c) => {
-    if (!services.slack) return c.html(resultPage('slack', false, 'Slack is not set up', ready('slack') ?? ''), 503)
+    if (!services.slack) return sendPage(c, resultPage('slack', false, 'Slack is not set up', ready('slack') ?? ''), 503)
     const error = c.req.query('error')
-    if (error) return c.html(resultPage('slack', false, 'Not connected', error === 'access_denied' ? 'You did not allow access. Nothing was saved.' : `Slack said: ${error}`), 400)
+    if (error) return sendPage(c, resultPage('slack', false, 'Not connected', error === 'access_denied' ? 'You did not allow access. Nothing was saved.' : `Slack said: ${error}`), 400)
     const code = c.req.query('code')
     const state = c.req.query('state')
-    if (!code || !state) return c.html(resultPage('slack', false, 'Not connected', 'The link from Slack was incomplete.'), 400)
+    if (!code || !state) return sendPage(c, resultPage('slack', false, 'Not connected', 'The link from Slack was incomplete.'), 400)
     try {
       const { connection } = await services.slack.finish(code, state)
       deps.log('slack connected for a device')
-      return c.html(resultPage('slack', true, 'Slack is connected', `Connected as ${connection.userName} in ${connection.team}. Pick an incident channel on your glasses.`))
+      return sendPage(c, resultPage('slack', true, 'Slack is connected', `Connected as ${connection.userName} in ${connection.team}. Pick an incident channel on your glasses.`))
     } catch (e: unknown) {
-      return c.html(resultPage('slack', false, 'Not connected', describe(e)), 400)
+      return sendPage(c, resultPage('slack', false, 'Not connected', describe(e)), 400)
     }
   })
 
   app.get('/api/google/callback', async (c) => {
-    if (!services.google) return c.html(resultPage('google', false, 'Google is not set up', ready('google') ?? ''), 503)
+    if (!services.google) return sendPage(c, resultPage('google', false, 'Google is not set up', ready('google') ?? ''), 503)
     const error = c.req.query('error')
-    if (error) return c.html(resultPage('google', false, 'Not connected', error === 'access_denied' ? 'You did not allow access. Nothing was saved.' : `Google said: ${error}`), 400)
+    if (error) return sendPage(c, resultPage('google', false, 'Not connected', error === 'access_denied' ? 'You did not allow access. Nothing was saved.' : `Google said: ${error}`), 400)
     const code = c.req.query('code')
     const state = c.req.query('state')
-    if (!code || !state) return c.html(resultPage('google', false, 'Not connected', 'The link from Google was incomplete.'), 400)
+    if (!code || !state) return sendPage(c, resultPage('google', false, 'Not connected', 'The link from Google was incomplete.'), 400)
     try {
       await services.google.finish(code, state)
       deps.log('google connected for a device')
-      return c.html(resultPage('google', true, 'Google is connected', 'Postmortem drafts go to your Drive and review slots to your calendar.'))
+      return sendPage(c, resultPage('google', true, 'Google is connected', 'Postmortem drafts go to your Drive and review slots to your calendar.'))
     } catch (e: unknown) {
-      return c.html(resultPage('google', false, 'Not connected', describe(e)), 400)
+      return sendPage(c, resultPage('google', false, 'Not connected', describe(e)), 400)
     }
   })
 

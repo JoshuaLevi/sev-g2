@@ -2,7 +2,9 @@
 // Google sign-in pages. Hi-vis style: the shared tokens and components (shared/style.ts) plus the
 // website layout (server/site/style.ts). Static HTML with no script; the only files a page loads
 // are this server's own fonts and images (server/site/assets.ts), which SITE_CSP allows and
-// nothing else. server/app.ts sends SITE_CSP with every HTML answer.
+// nothing else. Every page goes out through sendPage, with SITE_CSP.
+import type { Context } from 'hono'
+import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import { APP_NAME } from '../../shared/brand'
 import { COLOR, PRELOAD_FONTS } from '../../shared/style'
 import { SITE_CSS } from './style'
@@ -13,6 +15,17 @@ import { SITE_CSS } from './style'
  * and browsers check form-action against that redirect too.
  */
 export const SITE_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'"
+
+/**
+ * Answers with a page and its policy. The headers are set before the response is made: a header
+ * added to the response afterwards (in a middleware after next()) is lost in the Node adapter
+ * Vercel runs (test/style.test.ts serves the app through it to check).
+ */
+export function sendPage(c: Context, html: string, status: ContentfulStatusCode = 200): Response {
+  c.header('Content-Security-Policy', SITE_CSP)
+  c.header('X-Content-Type-Options', 'nosniff')
+  return c.html(html, status)
+}
 
 /** Where the social card lives: og:image needs an absolute URL (the deployed server, also in app.json). */
 export const PUBLIC_ORIGIN = 'https://headsup-sev.vercel.app'

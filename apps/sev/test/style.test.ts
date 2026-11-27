@@ -5,7 +5,10 @@
 // page's numbers are the code's and the README's.
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { resolve } from 'node:path'
+import { handle } from '@hono/node-server/vercel'
 import { describe, expect, it } from 'vitest'
 import { CADENCES } from '../shared/incident'
 import { MESSAGE_TTL_MS } from '../shared/messages'
@@ -186,6 +189,27 @@ describe('every page', () => {
       expect(html, page).toContain('<html lang="en">')
       expect(html, page).toContain('<a class="skip" href="#main">')
       for (const [, alt] of html.matchAll(/<img [^>]*alt="([^"]*)"/g)) expect(alt, page).not.toBe('')
+    }
+  })
+
+  it('keep the policy through the Node adapter Vercel runs (a header added after the response is made is lost there)', async () => {
+    const s = await setup()
+    const server = createServer(handle(s.app))
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+    try {
+      const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+      for (const page of PAGES) {
+        const res = await fetch(`${base}${page}`)
+        await res.arrayBuffer()
+        expect(res.headers.get('content-security-policy'), page).toBe(SITE_CSP)
+        expect(res.headers.get('x-content-type-options'), page).toBe('nosniff')
+      }
+      const font = await fetch(`${base}${FONT_FILES.regular}`)
+      await font.arrayBuffer()
+      expect(font.headers.get('content-security-policy')).toBe("default-src 'none'; style-src 'unsafe-inline'")
+      expect(font.headers.get('content-type')).toBe('font/woff2')
+    } finally {
+      server.close()
     }
   })
 
