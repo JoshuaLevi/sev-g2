@@ -8,6 +8,8 @@ import { realFetch, type Fetch } from './fetch'
 import { homePage } from './home-page'
 import { PRIVACY_PATH, privacyPage } from './privacy-page'
 import { sealKey } from './seal'
+import { serveSiteAssets } from './site/assets'
+import { SITE_CSP } from './site/page'
 import { SUPPORT_PATH, supportPage } from './support-page'
 import { deviceRoutes } from './routes/device'
 import { publicRoutes } from './routes/public'
@@ -30,10 +32,19 @@ export function createApp(deps: ServerDeps): Hono<{ Variables: DeviceVars }> & {
   const extraOrigins = (deps.env.ALLOWED_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean)
   const app = new Hono<{ Variables: DeviceVars }>()
   app.use('*', glassesCors(extraOrigins))
+  // Every page (home, support, privacy, the sign-in pages) loads only this server's fonts and images, and no script.
+  app.use('*', async (c, next) => {
+    await next()
+    if (c.res.headers.get('content-type')?.startsWith('text/html')) {
+      c.res.headers.set('Content-Security-Policy', SITE_CSP)
+      c.res.headers.set('X-Content-Type-Options', 'nosniff')
+    }
+  })
   app.get('/api/health', async (c) => c.json({ ok: true, app: 'sev', access: gate.health(), slack: services.slack ? 'ready' : 'off', events: services.signingSecret ? 'ready' : 'off', google: services.google ? 'ready' : 'off', ai: services.ai ? 'ready' : 'off', aiBudget: await services.aiBudget() }))
   app.get('/', (c) => c.html(homePage({ readmeUrl: deps.env.SEV_README_URL, supportUrl: deps.env.SEV_SUPPORT_URL, videoUrl: deps.env.SEV_SETUP_VIDEO_URL })))
   app.get(PRIVACY_PATH, (c) => c.html(privacyPage({ encrypted: sealKey(deps.env.SEV_TOKEN_KEY).key !== null, contact: deps.env.PRIVACY_CONTACT?.trim() || null })))
   app.get(SUPPORT_PATH, (c) => c.html(supportPage({ supportUrl: deps.env.SEV_SUPPORT_URL })))
+  serveSiteAssets(app)
   app.post('/api/devices', limitNewDevices(deps.store, deps.now), async (c) => c.json(await pairing.register(deps.now())))
   app.route('/', publicRoutes({ services, pairing, now: deps.now, log }))
   app.use('/api/me/*', requireDevice(pairing))

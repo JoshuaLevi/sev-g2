@@ -16,6 +16,8 @@ export const COLOR = {
   sheet: '#FFFFFF',
   /** Text, outlines, the focus ring. Never pure black: pure black is the lens. */
   ink: '#121614',
+  /** The ink button in the hi-vis field, on hover. */
+  inkSoft: '#2A302D',
   /** Secondary text. */
   ink2: '#474F4A',
   /** Hairlines between rows; decoration only. */
@@ -36,6 +38,8 @@ export const COLOR = {
   stripe: '#C3C8C5',
   /** The lens: real frames are green on pure black. */
   lens: '#000000',
+  /** A hairline round the lens, so its corners read on any ground. */
+  lensEdge: '#2E3431',
 } as const
 
 /** The four files, self-hosted, by served path. */
@@ -55,8 +59,8 @@ const FONTS = `@font-face{font-family:"Barlow";src:url(${FONT_FILES.regular}) fo
 @font-face{font-family:"Sev Condensed Fallback";src:local("Arial Narrow"),local("Arial"),local("Liberation Sans"),local("Helvetica");size-adjust:78.14%;ascent-override:127.98%;descent-override:25.6%;line-gap-override:0%}`
 
 const TOKENS = `:root{color-scheme:light;
---ground:${COLOR.ground};--sheet:${COLOR.sheet};--ink:${COLOR.ink};--ink-2:${COLOR.ink2};--rule:${COLOR.rule};--line:${COLOR.line};
---vis:${COLOR.vis};--vis-deep:${COLOR.visDeep};--vis-wash:${COLOR.visWash};--alarm:${COLOR.alarm};--alarm-wash:${COLOR.alarmWash};--stripe:${COLOR.stripe};--lens:${COLOR.lens};--lens-edge:#2E3431;
+--ground:${COLOR.ground};--sheet:${COLOR.sheet};--ink:${COLOR.ink};--ink-soft:${COLOR.inkSoft};--ink-2:${COLOR.ink2};--rule:${COLOR.rule};--line:${COLOR.line};
+--vis:${COLOR.vis};--vis-deep:${COLOR.visDeep};--vis-wash:${COLOR.visWash};--alarm:${COLOR.alarm};--alarm-wash:${COLOR.alarmWash};--stripe:${COLOR.stripe};--lens:${COLOR.lens};--lens-edge:${COLOR.lensEdge};
 --sans:"Barlow","Sev Sans Fallback",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 --cond:"Barlow Condensed","Sev Condensed Fallback","Arial Narrow",system-ui,sans-serif;
 --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;

@@ -26,6 +26,8 @@
     "smoke:slack-post": "tsx scripts/smoke.ts slack-post",
     "smoke:live": "tsx scripts/smoke-live.ts",
     "shot:pages": "node scripts/page-shots.mjs",
+    "site:images": "node scripts/site-images.mjs",
+    "site:assets": "tsx scripts/site-assets.ts",
     "check:listing": "node scripts/check-listing.mjs"
   },
   "dependencies": {
