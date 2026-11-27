@@ -72,7 +72,7 @@ const TOKENS = `:root{color-scheme:light;
 
 const BASE = `*,*::before,*::after{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
-body{margin:0;background:var(--ground);color:var(--ink);font:400 var(--t-m)/1.5 var(--sans);font-kerning:normal;-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--ground);color:var(--ink);font:400 var(--t-m)/1.5 var(--sans);font-kerning:normal;-webkit-font-smoothing:antialiased;overflow-wrap:break-word}
 h1,h2,h3{margin:0;font-family:var(--cond);font-weight:700;color:var(--ink);line-height:1.05;letter-spacing:0}
 p{margin:0}
 strong{font-weight:600}

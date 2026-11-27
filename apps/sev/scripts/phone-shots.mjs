@@ -22,7 +22,9 @@ const SERVER = Number(process.env.SERVER_PORT ?? 8898)
 const WEB = Number(process.env.WEB_PORT ?? 5297)
 const DEBUG = Number(process.env.CHROME_DEBUG_PORT ?? 9438)
 const OUT = resolve(ROOT, 'demo/verify')
-const WIDTH = 390
+/** SHOT_WIDTH=320 checks the narrowest phone; the files then end in -320. */
+const WIDTH = Number(process.env.SHOT_WIDTH ?? 390)
+const named = (name) => (WIDTH === 390 ? name : name.replace(/-390$/, `-${WIDTH}`))
 
 /** A section's heading text, as the page draws it ("1 · Slack" keeps its words). */
 const heading = (words) => `[...document.querySelectorAll("section h2")].some((h) => h.textContent.includes(${JSON.stringify(words)}))`
@@ -58,7 +60,8 @@ async function main() {
 
     const chrome = await openChrome(DEBUG)
     let failed = 0
-    const shoot = async (name, what) => {
+    const shoot = async (shot, what) => {
+      const name = named(shot)
       const m = await pageFacts(chrome.send)
       writeFileSync(resolve(OUT, `${name}.png`), await fullPage(chrome.send, WIDTH))
       const fonts = ownFaces(m.fonts)
