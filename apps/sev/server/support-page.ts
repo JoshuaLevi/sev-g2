@@ -2,11 +2,11 @@
 // from SEV_SUPPORT_URL (the public issue tracker), shown only as a plain https link; without it
 // the page says the link follows at launch. Static, like /privacy: no device, no user data.
 // Keep the answers in step with the lens texts (src/app/controller.ts, src/screens/pages.ts),
-// the phone page (src/phone/page.ts) and SETUP.md.
+// the phone page (src/phone/page.ts) and SETUP.md. The home page shows some of the same answers.
 import { APP_NAME } from '../shared/brand'
 import { VOICE_BUDGET_USED_UP } from './claude/claude'
-import { escapeHtml, htmlPage } from './connect-page'
 import { PRIVACY_PATH } from './privacy-page'
+import { escapeHtml, sitePage } from './site/page'
 
 export const SUPPORT_PATH = '/support'
 /** What the lens says after silence (NOTHING_HEARD in packages/core, kept equal by test/support.test.ts). */
@@ -18,7 +18,8 @@ export function httpsLink(url: string | null | undefined): string | null {
   return /^https:\/\/[^\s"'<>]+$/.test(value) ? value : null
 }
 
-const FAQ: ReadonlyArray<readonly [string, string]> = [
+/** [question, answer]: plain text, escaped where it is shown. */
+export const FAQ: ReadonlyArray<readonly [string, string]> = [
   [
     `${APP_NAME} showed nothing when I was paged.`,
     `Even Hub apps run in the foreground only and get no alerts while closed, so ${APP_NAME} cannot wake up for an incident. Your pager, your phone or a colleague tells you first; then you open ${APP_NAME} on the glasses and pick the incident channel. It is an incident session, not a pager.`,
@@ -69,19 +70,34 @@ export interface SupportOptions {
 export function supportPage(options: SupportOptions = {}): string {
   const link = httpsLink(options.supportUrl)
   const contact = link
-    ? `<p><a href="${escapeHtml(link)}">Open a support request</a> on ${APP_NAME}'s public issue tracker. Say what the lens showed and what you did just before. Never post a token, an access code or a message from your incident channel.</p>`
+    ? `<p><a class="button primary" href="${escapeHtml(link)}">Open a support request</a></p>
+<p>On ${APP_NAME}'s public issue tracker. Say what the lens showed and what you did just before. Never post a token, an access code or a message from your incident channel.</p>`
     : '<p>The support link follows at launch. Until then, the answers below cover what comes up most.</p>'
-  const faq = FAQ.map(([q, a]) => `<dt>${escapeHtml(q)}</dt><dd>${escapeHtml(a)}</dd>`).join('\n')
-  return htmlPage(
-    'Support',
-    `<h1>${APP_NAME}: support</h1>
-<p>Help with ${APP_NAME} on Even Realities G2 glasses: incident updates in Slack, in one tap or one sentence.</p>
+  const toc = FAQ.map(([q], i) => `<li><a href="#q${i + 1}">${escapeHtml(q)}</a></li>`).join('\n')
+  const faq = FAQ.map(([q, a], i) => `<div class="qa" id="q${i + 1}"><h3>${escapeHtml(q)}</h3><p>${escapeHtml(a)}</p></div>`).join('\n')
+  return sitePage({
+    path: SUPPORT_PATH,
+    title: `Support · ${APP_NAME}`,
+    description: `Help with ${APP_NAME} on the Even G2: where to ask, and answers to what comes up most.`,
+    head: `<div class="wrap doc-head"><h1>${APP_NAME}: support</h1><p>Help with ${APP_NAME} on Even Realities G2 glasses: incident updates in Slack, in one tap or one sentence.</p></div>`,
+    main: `<div class="wrap doc">
+<aside>
+<div class="box">
 <h2>Ask for help</h2>
 ${contact}
-<h2>Questions that come up</h2>
-<dl>
+</div>
+<nav class="toc" aria-label="Questions on this page">
+<h2>On this page</h2>
+<ul>
+${toc}
+</ul>
+</nav>
+</aside>
+<div class="prose">
+<h2 id="questions">Questions that come up</h2>
 ${faq}
-</dl>
-<p><a href="/">Set up ${APP_NAME}</a> · <a href="${PRIVACY_PATH}">Privacy</a></p>`,
-  )
+<p class="more"><a href="/#setup">Set up ${APP_NAME}</a> · <a href="${PRIVACY_PATH}">Privacy</a></p>
+</div>
+</div>`,
+  })
 }

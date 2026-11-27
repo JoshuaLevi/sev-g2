@@ -1,33 +1,23 @@
 // The sign-in pages for a normal browser (Google refuses the Even app's WebView, and Slack's
 // OAuth wants a real browser too). Adapted from apps/work/server/connect-page.ts (Cue): one
-// form per service that takes the pairing code, plus the result page. Every dynamic value is escaped.
+// form per service that takes the pairing code, plus the result page, in the site's frame
+// (server/site/page.ts). Every dynamic value is escaped.
 import { APP_NAME } from '../shared/brand'
+import { escapeHtml, sitePage } from './site/page'
 
-export function escapeHtml(text: string): string {
-  return text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
-}
+export { escapeHtml }
 
-/** A plain page in Sev's style (connect, privacy, home); `body` is HTML the caller escaped. */
-export function htmlPage(title: string, body: string): string {
-  return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escapeHtml(title)} · ${APP_NAME}</title>
-<style>
-:root{--bg:#f6f6f3;--panel:#fff;--text:#161616;--muted:#5d5d5d;--accent:#1f6f47;--line:#d9d9d4}
-@media (prefers-color-scheme: dark){:root{--bg:#111;--panel:#1b1b1b;--text:#ececec;--muted:#a0a0a0;--accent:#7fd6a4;--line:#333}}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
-main{max-width:460px;margin:0 auto;padding:32px 16px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
-h1{font-size:22px;margin:0 0 8px}p{margin:8px 0;color:var(--muted)}
-input{width:100%;box-sizing:border-box;font:600 26px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.2em;text-transform:uppercase;padding:12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--text)}
-button{margin-top:14px;width:100%;font:600 16px system-ui;padding:12px;border-radius:10px;border:0;background:var(--accent);color:#fff}
-@media (prefers-color-scheme: dark){button{color:#0f2418}}
-ul,ol{color:var(--muted);padding-left:20px}
-h2{font-size:18px;margin:22px 0 6px}li{margin:4px 0}
-dt{font-weight:600;margin:14px 0 2px}dd{margin:0;color:var(--muted)}
-code{font:14px ui-monospace,Menlo,monospace;overflow-wrap:anywhere}a{color:var(--accent);overflow-wrap:anywhere}
-.slot{border:1px dashed var(--line);border-radius:10px;padding:12px 14px}
-</style></head><body><main><div class="card">${body}</div></main></body></html>`
+/** A sign-in page in the site's frame: the heading and its lead in the hi-vis field, `body` (HTML the caller escaped) in a narrow panel. */
+function connectPage(title: string, heading: string, lead: string | null, body: string): string {
+  return sitePage({
+    path: '/connect',
+    title: `${title} · ${APP_NAME}`,
+    description: `${APP_NAME}: incident updates on the Even G2, in one tap or one sentence.`,
+    head: `<div class="wrap doc-head"><h1>${escapeHtml(heading)}</h1>${lead ? `<p>${escapeHtml(lead)}</p>` : ''}</div>`,
+    main: `<div class="wrap"><div class="panel">
+${body}
+</div></div>`,
+  })
 }
 
 export type Service = 'slack' | 'google'
@@ -50,21 +40,30 @@ const WHY: Readonly<Record<Service, readonly string[]>> = {
 const LABEL: Readonly<Record<Service, string>> = { slack: 'Slack', google: 'Google' }
 
 export function connectForm(service: Service, code: string, message: string | null = null): string {
-  return htmlPage(
+  return connectPage(
     `Connect ${LABEL[service]}`,
-    `<h1>Connect ${LABEL[service]} to ${APP_NAME}</h1>
-<p>Type the code from the ${APP_NAME} phone page.</p>
-${message ? `<p role="alert"><strong>${escapeHtml(message)}</strong></p>` : ''}
-<form method="post" action="/api/${service}/connect">
+    `Connect ${LABEL[service]} to ${APP_NAME}`,
+    `Type the code from the ${APP_NAME} phone page. It is filled in when you came from its link.`,
+    `${message ? `<p role="alert"><strong>${escapeHtml(message)}</strong></p>\n` : ''}<form method="post" action="/api/${service}/connect">
 <label for="code">Code</label>
 <input id="code" name="code" autocomplete="one-time-code" maxlength="8" required value="${escapeHtml(code)}" autocapitalize="characters" spellcheck="false">
-<button type="submit">Continue to ${LABEL[service]}</button>
+<button type="submit" class="primary">Continue to ${LABEL[service]}</button>
 </form>
 <p>${LABEL[service]} asks for these, each for one thing:</p>
-<ul>${WHY[service].map((w) => `<li>${escapeHtml(w)}</li>`).join('')}</ul>`,
+<ul>${WHY[service].map((w) => `<li>${escapeHtml(w)}</li>`).join('')}</ul>
+<p><a href="/privacy">What ${APP_NAME} keeps, and for how long</a></p>`,
   )
 }
 
 export function resultPage(service: Service, ok: boolean, title: string, detail: string): string {
-  return htmlPage(title, `<h1>${escapeHtml(title)}</h1><p>${escapeHtml(detail)}</p>${ok ? '<p>You can close this page and look at your glasses.</p>' : `<p><a href="/api/${service}/connect">Try again</a></p>`}`)
+  return connectPage(
+    title,
+    title,
+    null,
+    ok
+      ? `<p class="callout">${escapeHtml(detail)}</p>
+<p class="next">You can close this page and look at your glasses.</p>`
+      : `<p class="alert">${escapeHtml(detail)}</p>
+<p><a class="button primary" href="/api/${service}/connect">Try again</a></p>`,
+  )
 }
