@@ -190,7 +190,7 @@ export function mountPhonePage(root: HTMLElement, backend: SevBackend, now: () =
         }
         deleteArmed = false
         void act(() => backend.deleteData(), 'Your data is deleted')
-      })),
+      }, deleteArmed ? 'armed' : 'plain')),
     )
   }
 
@@ -198,8 +198,7 @@ export function mountPhonePage(root: HTMLElement, backend: SevBackend, now: () =
     if (editing) return
     const s = status
     const parts: Array<HTMLElement | null> = [
-      el('h1', {}, APP_NAME, backend.demo ? el('span', { class: 'badge' }, 'DEMO') : null),
-      el('p', { class: 'muted' }, `${TAGLINE}. An incident session you open yourself: Sev is not a pager and never touches your systems.`),
+      el('header', { class: 'top' }, el('div', { class: 'top-row' }, el('h1', {}, APP_NAME), backend.demo ? el('span', { class: 'badge' }, 'DEMO') : null), el('p', {}, `${TAGLINE}. An incident session you open yourself: Sev is not a pager and never touches your systems.`)),
       problem ? el('p', { class: 'warn', role: 'alert' }, problem) : null,
       saved ? el('p', { class: 'muted', role: 'status' }, saved) : null,
       accessSection(),
