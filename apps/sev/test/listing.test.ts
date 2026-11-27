@@ -1,11 +1,11 @@
 // The Even Hub listing kit: the rules scripts/check-listing.mjs applies, on made-up input, and the
 // kit in docs/ itself (texts, screenshots, icon, privacy answers) without the network.
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { deflateSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { ONCE_KEEP_MS } from '@headsup/server/once'
-import { decodePng, iconProblems, onBase, parseListing, pngInfo, textProblems } from '../scripts/listing-lib'
+import { decodePng, iconProblems, LIMITS, limitProblems, onBase, parseListing, pngInfo, SHOT_COUNT, shotProblems, textProblems } from '../scripts/listing-lib'
 import { BACKFILL } from '../server/incidents'
 import { NAME_TTL_MS } from '../server/records'
 import { MAX_TEXT, MESSAGE_TTL_MS } from '../shared/messages'
@@ -56,19 +56,23 @@ describe('listing rules', () => {
     expect(pngInfo(Buffer.from('not a png at all, just some text bytes'))).toBeNull()
   })
 
-  it('accepts an icon of opaque #F4F4F4 2x2 blocks on transparent', () => {
+  it('accepts an icon of opaque #F4F4F4 2x2 blocks on transparent, and a lens shot whose black is transparent', () => {
     expect(iconProblems(goodIcon())).toEqual([])
+    expect(shotProblems(png(576, 288, (x, y) => (y === 10 && x < 100 ? [0, 255, 0, 230] : OFF)))).toEqual([])
   })
 
-  it('refuses an icon with another colour, half transparency, a stray pixel, the wrong size or nothing on it', () => {
+  it('refuses an icon with another colour, half transparency, a stray pixel, the wrong size or nothing on it, and a lens shot flattened onto black or of the wrong size', () => {
     expect(iconProblems(png(24, 24, (x, y) => (x < 2 && y < 2 ? [255, 255, 255, 255] : OFF))).join()).toMatch(/must be transparent or opaque #F4F4F4/)
     expect(iconProblems(png(24, 24, (x, y) => (x < 2 && y < 2 ? [0xf4, 0xf4, 0xf4, 128] : OFF))).join()).toMatch(/rgba\(244,244,244,128\)/)
     expect(iconProblems(png(24, 24, (x, y) => (x === 3 && y === 3 ? ON : OFF))).join()).toMatch(/not one 2x2 block/)
     expect(iconProblems(png(32, 32, () => ON))).toEqual(['icon is 32x32, must be 24x24'])
     expect(iconProblems(png(24, 24, () => OFF))).toEqual(['icon has no visible pixel'])
+    expect(shotProblems(png(576, 288, (x, y) => (y === 10 && x < 100 ? [0, 255, 0, 255] : [0, 0, 0, 255]))).join()).toMatch(/no transparent pixel/)
+    expect(shotProblems(png(576, 288, (x) => (x < 4 ? [0, 0, 0, 255] : OFF))).join()).toMatch(/1152 opaque black pixels/)
+    expect(shotProblems(png(288, 144, () => OFF))).toEqual(['shot is 288x144, must be 576x288'])
   })
 
-  it('holds name, tagline and description to 20, 50 and 1024 characters, without a year or "Even" in the name', () => {
+  it('holds name, tagline and description to 20, 50 and 1024 characters, a permission text to 300 and the release notes to 500, without a year or "Even" in the name', () => {
     expect(textProblems({ name: 'Sev', tagline: 'Incident updates in one tap or one sentence', description: 'x'.repeat(1024) })).toEqual([])
     expect(textProblems({ name: 'M'.repeat(21), tagline: 't'.repeat(51), description: 'd'.repeat(1025) })).toEqual([
       'name is 21 characters, at most 20',
@@ -76,11 +80,16 @@ describe('listing rules', () => {
       'description is 1025 characters, at most 1024',
     ])
     expect(textProblems({ name: 'Even Sev', tagline: 'Since 2026', description: 'ok' })).toEqual(['tagline contains a year', 'the name may not contain "Even"'])
+    expect(limitProblems('the network text', 'x'.repeat(300), LIMITS.permission)).toEqual([])
+    expect(limitProblems('the network text', 'x'.repeat(301), LIMITS.permission)).toEqual(['the network text is 301 characters, at most 300'])
+    expect(limitProblems('release notes', 'r'.repeat(501), LIMITS.changelog)).toEqual(['release notes is 501 characters, at most 500'])
+    expect(limitProblems('release notes', 'New in 2026', LIMITS.changelog)).toEqual(['release notes contains a year'])
+    expect(limitProblems('release notes', '  ', LIMITS.changelog)).toEqual(['release notes is empty'])
   })
 
-  it('reads the screenshots, the cover, the icon and both URLs from the listing file', () => {
-    const md = ['# Kit', '## Screenshots', '| 1 | cover | ![a](screens/a.png) |', '| 2 | | ![b](screens/b.png) |', '## Icon', '![icon](hub/icon.png)', '## Links', '- Privacy: https://x.example.org/privacy', '- Support: `https://x.example.org/support`', '## Other', '![c](screens/c.png)'].join('\n')
-    expect(parseListing(md)).toEqual({ shots: ['screens/a.png', 'screens/b.png'], cover: 'screens/a.png', icon: 'hub/icon.png', privacyUrl: 'https://x.example.org/privacy', supportUrl: 'https://x.example.org/support' })
+  it('reads the screenshots, the cover, the slots still to capture, the icon and both URLs from the listing file', () => {
+    const md = ['# Kit', '## Screenshots', '| 1 | cover | ![a](screens/a.png) |', '| 2 | | ![b](screens/b.png) | to capture: the card |', '## Icon', '![icon](hub/icon.png)', '## Links', '- Privacy: https://x.example.org/privacy', '- Support: `https://x.example.org/support`', '## Other', '![c](screens/c.png)'].join('\n')
+    expect(parseListing(md)).toEqual({ shots: ['screens/a.png', 'screens/b.png'], cover: 'screens/a.png', pending: ['screens/b.png'], icon: 'hub/icon.png', privacyUrl: 'https://x.example.org/privacy', supportUrl: 'https://x.example.org/support' })
   })
 
   it('moves a URL to another server with the same path, for a check before a deploy', () => {
@@ -94,17 +103,26 @@ describe("Sev's listing kit", () => {
   const listing = parseListing(md)
   const app = JSON.parse(readFileSync(resolve(APP, 'app.json'), 'utf8')) as { name: string; tagline: string; description: string; permissions: Array<{ name: string; desc: string }> }
 
-  it('fits the pack limits, with the store description from docs/hub/description.txt', () => {
+  it('fits the pack and upload limits: the store description from docs/hub/description.txt, every permission text, the release notes', () => {
     const description = readFileSync(resolve(APP, 'docs/hub/description.txt'), 'utf8').trim()
     expect(textProblems({ name: app.name, tagline: app.tagline, description })).toEqual([])
     expect(textProblems({ name: app.name, tagline: app.tagline, description: app.description })).toEqual([])
+    for (const p of app.permissions) expect(limitProblems(p.name, p.desc, LIMITS.permission), p.name).toEqual([])
+    expect(limitProblems('release notes', readFileSync(resolve(APP, 'docs/hub/release-notes.txt'), 'utf8'), LIMITS.changelog)).toEqual([])
     expect(md).toContain(`| Tagline | ${app.tagline} |`)
   })
 
-  it('lists six 576x288 lens screenshots with a cover, and a valid icon', () => {
-    expect(listing.shots).toHaveLength(6)
-    for (const shot of listing.shots) expect(pngInfo(readFileSync(resolve(APP, 'docs', shot))), shot).toMatchObject({ width: 576, height: 288 })
-    expect(listing.shots).toContain(listing.cover)
+  it('lists seven shots, the cover first: a frame not in the repo yet is marked to capture, every other one is 576x288 with the lens black transparent', () => {
+    expect(listing.shots).toHaveLength(SHOT_COUNT)
+    // The seven files the portal takes sit together in docs/hub/shots; nothing from a DEMO walk.
+    for (const shot of listing.shots) expect(shot, shot).toMatch(/^hub\/shots\/0[1-7]-[a-z-]+\.png$/)
+    expect(listing.shots.join()).not.toMatch(/demo/i)
+    expect(listing.cover).toBe(listing.shots[0])
+    for (const shot of listing.shots) {
+      const file = resolve(APP, 'docs', shot)
+      if (existsSync(file)) expect(shotProblems(readFileSync(file)), shot).toEqual([])
+      else expect(listing.pending, `${shot} is missing and not marked to capture`).toContain(shot)
+    }
     expect(iconProblems(readFileSync(resolve(APP, 'docs', listing.icon ?? 'missing')))).toEqual([])
   })
 

@@ -1,15 +1,21 @@
-// The Even Hub listing rules that scripts/check-listing.mjs checks, as plain functions so the tests
-// can feed them made-up input. The same file as Margin's (apps/risk/scripts/listing-lib.ts). No imports beyond node: Node runs this file directly (type
-// stripping), so it must stay erasable TypeScript without extension-less imports.
+// The Even Hub listing rules that the app's check:listing script checks, as plain functions so the
+// tests can feed them made-up input. The same file in apps/work, apps/risk, apps/sev and apps/tilt.
+// No imports beyond node: Node runs this file directly (type stripping), so it must stay erasable
+// TypeScript without extension-less imports.
 import { inflateSync } from 'node:zlib'
 
-/** Limits of `evenhub pack` (CLI 0.2.0): longer texts are refused when the package is built. */
-export const LIMITS = { name: 20, tagline: 50, description: 1024 } as const
+/**
+ * Limits of `evenhub pack` and `evenhub upload` (CLI 0.2.0): longer texts are refused when the
+ * package is built (name, tagline, description, a permission's text) or uploaded (the changelog).
+ */
+export const LIMITS = { name: 20, tagline: 50, description: 1024, permission: 300, changelog: 500 } as const
 /** The only visible colour a Hub icon may use; every other pixel must be fully transparent. */
 export const ICON_RGB = [0xf4, 0xf4, 0xf4] as const
 export const ICON_SIZE = 24
 /** A lens screenshot, the only image the Hub listing takes. */
 export const SHOT = { width: 576, height: 288 } as const
+/** The kit lists seven shots; the portal makes the first one the cover. */
+export const SHOT_COUNT = 7
 
 const SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 
@@ -126,6 +132,33 @@ export function iconProblems(bytes: Uint8Array): string[] {
   return problems.slice(0, 8)
 }
 
+/**
+ * What is wrong with a listing screenshot: 576 x 288, with the lens black transparent. The portal
+ * lays every shot over its own stock photo (the Environment), so a frame flattened onto black would
+ * cover the photo with a black box. The simulator's own screenshot (GET /api/screenshot/glasses) is
+ * right as it comes: RGBA, the brightness in the alpha channel, transparent where the lens is
+ * dark. Empty when it is right.
+ */
+export function shotProblems(bytes: Uint8Array): string[] {
+  let image: ReturnType<typeof decodePng>
+  try {
+    image = decodePng(bytes)
+  } catch (error: unknown) {
+    return [error instanceof Error ? error.message : String(error)]
+  }
+  if (image.width !== SHOT.width || image.height !== SHOT.height) return [`shot is ${image.width}x${image.height}, must be ${SHOT.width}x${SHOT.height}`]
+  let transparent = 0
+  let opaqueBlack = 0
+  for (let i = 0; i < image.rgba.length; i += 4) {
+    const a = image.rgba[i + 3]!
+    if (a === 0) transparent += 1
+    else if (a === 255 && image.rgba[i] === 0 && image.rgba[i + 1] === 0 && image.rgba[i + 2] === 0) opaqueBlack += 1
+  }
+  if (transparent === 0) return ['no transparent pixel: the lens black must be transparent (the simulator\'s RGBA screenshot, not a copy flattened onto black)']
+  if (opaqueBlack > 0) return [`${opaqueBlack} opaque black pixels: the lens black must be transparent`]
+  return []
+}
+
 /** Text rules for name, tagline and description. Counts characters as the user sees them. */
 export function textProblems(fields: { name: string; tagline: string; description: string }): string[] {
   const problems: string[] = []
@@ -141,11 +174,24 @@ export function textProblems(fields: { name: string; tagline: string; descriptio
   return problems
 }
 
+/** One more capped text (a permission's text, the release notes): not empty, within its limit, no year. */
+export function limitProblems(label: string, value: string, limit: number): string[] {
+  const text = value.trim()
+  const length = [...text].length
+  const problems: string[] = []
+  if (length === 0) problems.push(`${label} is empty`)
+  if (length > limit) problems.push(`${label} is ${length} characters, at most ${limit}`)
+  if (/\b(19|20)\d\d\b/.test(text)) problems.push(`${label} contains a year`)
+  return problems
+}
+
 export interface Listing {
   /** Screenshot paths in listing order, relative to the listing file. */
   readonly shots: readonly string[]
   /** The cover, one of the shots. */
   readonly cover: string | null
+  /** Shots whose row says "to capture": the frame is not in the repo yet. */
+  readonly pending: readonly string[]
   readonly icon: string | null
   readonly privacyUrl: string | null
   readonly supportUrl: string | null
@@ -164,19 +210,26 @@ const imagePath = (line: string): string | null => /!\[[^\]]*\]\(([^)\s]+\.png)\
 
 /**
  * Reads docs/hub-listing.md: the screenshots are the images in "## Screenshots" (the row that
- * says "cover" is the cover), the icon is the image in "## Icon", and the URLs are the first
- * https links after "Privacy" and "Support" in "## Links".
+ * says "cover" is the cover, a row that says "to capture" is still to be taken), the icon is the
+ * image in "## Icon", and the URLs are the first https links after "Privacy" and "Support" in
+ * "## Links".
  */
 export function parseListing(md: string): Listing {
-  const shotLines = section(md, 'Screenshots')
-  const shots = shotLines.map(imagePath).filter((p): p is string => p !== null)
-  const coverLine = shotLines.find((l) => imagePath(l) && /\bcover\b/i.test(l))
+  const shotLines = section(md, 'Screenshots').filter((l) => imagePath(l) !== null)
+  const coverLine = shotLines.find((l) => /\bcover\b/i.test(l))
   const links = section(md, 'Links')
   const url = (label: string) => {
     const line = links.find((l) => new RegExp(`\\b${label}\\b`, 'i').test(l))
     return line ? (/https:\/\/[^\s)>`]+/.exec(line)?.[0] ?? null) : null
   }
-  return { shots, cover: coverLine ? imagePath(coverLine) : null, icon: section(md, 'Icon').map(imagePath).find((p) => p !== null) ?? null, privacyUrl: url('privacy'), supportUrl: url('support') }
+  return {
+    shots: shotLines.map((l) => imagePath(l)!),
+    cover: coverLine ? imagePath(coverLine) : null,
+    pending: shotLines.filter((l) => /\bto capture\b/i.test(l)).map((l) => imagePath(l)!),
+    icon: section(md, 'Icon').map(imagePath).find((p) => p !== null) ?? null,
+    privacyUrl: url('privacy'),
+    supportUrl: url('support'),
+  }
 }
 
 /** The same URL on another origin: check a local or preview server before a deploy. */
@@ -185,3 +238,6 @@ export function onBase(url: string, base: string | null): string {
   const u = new URL(url)
   return new URL(`${u.pathname}${u.search}`, base).toString()
 }
+
+/** /support without its public issue tracker says so in these words (the same on every app's support page). */
+export const SUPPORT_LINK_MISSING = 'support link follows at launch'

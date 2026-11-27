@@ -1,0 +1,1 @@
+Sev is an incident session for Slack on your glasses: it shows the one message or overdue update that needs you. Answer with one tap, or say one sentence that Claude puts in your team's template; every post shows where it goes and waits for a tap on Post. Resolve drafts a postmortem in your Google Drive and books a review slot in your calendar.
