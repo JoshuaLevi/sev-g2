@@ -10,9 +10,12 @@ import { shotProblems } from './listing-lib'
 export interface ShotSlot {
   /** The Hub slot's file name in docs/hub/shots, for example `01-card.png`. */
   readonly slot: string
-  /** The session frame that fills it: `<lens folder>/<frame>.png`. */
-  readonly frame: string
-  /** What that frame shows and when in the session it is taken; printed while it is missing. */
+  /**
+   * The session frames that may fill it (`<lens folder>/<frame>.png`), first choice first. The
+   * first one that is there and passes fills the slot; a later one is a fallback.
+   */
+  readonly frames: readonly string[]
+  /** What the frame shows and when in the session it is taken; printed while it is missing. */
   readonly what: string
 }
 
@@ -20,16 +23,19 @@ export type SlotStatus = 'copied' | 'unchanged' | 'missing' | 'refused'
 
 export interface SlotResult {
   readonly slot: string
+  /** The frame that filled the slot, or the first choice when none did. */
   readonly frame: string
   readonly source: string
   readonly status: SlotStatus
-  /** Why a frame was refused (shotProblems). */
+  /** True when a later choice filled the slot: look at it twice. */
+  readonly fallback: boolean
+  /** Why frames were refused (shotProblems), each prefixed with its frame name. */
   readonly problems: readonly string[]
-  /** Whether the slot holds a file after this run (an earlier frame stays when this one is not copied). */
+  /** Whether the slot holds a file after this run (an earlier frame stays when none is copied). */
   readonly filled: boolean
 }
 
-/** `<slot>=<frame>` pairs replace a slot's frame for one run; an unknown slot or an empty frame throws. */
+/** `<slot>=<frame>` pairs make that frame a slot's only choice for one run; an unknown slot or an empty frame throws. */
 export function withFrames(slots: readonly ShotSlot[], pairs: readonly string[]): ShotSlot[] {
   const swaps = new Map<string, string>()
   for (const pair of pairs) {
@@ -38,39 +44,54 @@ export function withFrames(slots: readonly ShotSlot[], pairs: readonly string[])
     if (!slots.some((s) => s.slot === slot)) throw new Error(`no slot ${slot}; the slots are ${slots.map((s) => s.slot).join(', ')}`)
     swaps.set(slot, frame.replace(/\.png$/, ''))
   }
-  return slots.map((s) => (swaps.has(s.slot) ? { ...s, frame: swaps.get(s.slot)! } : s))
+  return slots.map((s) => (swaps.has(s.slot) ? { ...s, frames: [swaps.get(s.slot)!] } : s))
 }
 
-/**
- * Copies every slot's frame from `lensDir` into `shotsDir` (made when needed). With `dryRun` it
- * only says what it would do. Returns one result per slot, in slot order.
- */
-export function fillSlots(slots: readonly ShotSlot[], lensDir: string, shotsDir: string, dryRun = false): SlotResult[] {
-  return slots.map((s) => {
-    const source = resolve(lensDir, `${s.frame}.png`)
-    const target = resolve(shotsDir, s.slot)
-    const had = existsSync(target)
-    const result = (status: SlotStatus, filled: boolean, problems: readonly string[] = []): SlotResult => ({ slot: s.slot, frame: s.frame, source, status, problems, filled })
-    if (!existsSync(source)) return result('missing', had)
+function fillOne(s: ShotSlot, lensDir: string, shotsDir: string, dryRun: boolean): SlotResult {
+  const target = resolve(shotsDir, s.slot)
+  const had = existsSync(target)
+  const problems: string[] = []
+  for (const [index, frame] of s.frames.entries()) {
+    const source = resolve(lensDir, `${frame}.png`)
+    if (!existsSync(source)) continue
     const bytes = readFileSync(source)
-    const problems = shotProblems(bytes)
-    if (problems.length > 0) return result('refused', had, problems)
-    if (had && readFileSync(target).equals(bytes)) return result('unchanged', true)
+    const refused = shotProblems(bytes)
+    if (refused.length > 0) {
+      problems.push(`${frame}.png: ${refused.join('; ')}`)
+      continue
+    }
+    const base = { slot: s.slot, frame, source, fallback: index > 0, problems }
+    if (had && readFileSync(target).equals(bytes)) return { ...base, status: 'unchanged', filled: true }
     if (!dryRun) {
       mkdirSync(shotsDir, { recursive: true })
       writeFileSync(target, bytes)
     }
-    return result('copied', !dryRun || had)
-  })
+    return { ...base, status: 'copied', filled: !dryRun || had }
+  }
+  const first = s.frames[0] ?? ''
+  return { slot: s.slot, frame: first, source: resolve(lensDir, `${first}.png`), status: problems.length > 0 ? 'refused' : 'missing', fallback: false, problems, filled: had }
+}
+
+/**
+ * Fills every slot from `lensDir` into `shotsDir` (made when needed). With `dryRun` it only says
+ * what it would do. Returns one result per slot, in slot order.
+ */
+export function fillSlots(slots: readonly ShotSlot[], lensDir: string, shotsDir: string, dryRun = false): SlotResult[] {
+  return slots.map((s) => fillOne(s, lensDir, shotsDir, dryRun))
 }
 
 /** One line per slot, aligned, for the terminal. */
 export function describeResults(results: readonly SlotResult[], slots: readonly ShotSlot[], dryRun = false): string[] {
   const width = Math.max(...results.map((r) => r.slot.length))
   return results.map((r) => {
-    const head = `${(r.status === 'copied' && dryRun ? 'would copy' : r.status).padEnd(10)} ${r.slot.padEnd(width)} <- ${r.frame}.png`
-    if (r.status === 'refused') return `${head}: ${r.problems.join('; ')}${r.filled ? ' (the slot keeps its earlier frame)' : ''}`
-    if (r.status === 'missing') return `${head}: not in the session yet, capture ${slots.find((s) => s.slot === r.slot)?.what ?? 'it'}${r.filled ? ' (the slot keeps its earlier frame)' : ''}`
-    return head
+    const slot = slots.find((s) => s.slot === r.slot)
+    const choices = (slot?.frames ?? [r.frame]).map((f) => `${f}.png`).join(' or ')
+    const keeps = r.filled ? ' (the slot keeps its earlier frame)' : ''
+    const status = r.status === 'copied' && dryRun ? 'would copy' : r.status
+    if (r.status === 'refused') return `${status.padEnd(10)} ${r.slot.padEnd(width)} <- ${choices}: ${r.problems.join('; ')}${keeps}`
+    if (r.status === 'missing') return `${status.padEnd(10)} ${r.slot.padEnd(width)} <- ${choices}: not in the session yet, capture ${slot?.what ?? 'it'}${keeps}`
+    const fallback = r.fallback ? ` (fallback: check it shows ${slot?.what ?? 'what the row asks'})` : ''
+    const skipped = r.problems.length > 0 ? `; refused first: ${r.problems.join('; ')}` : ''
+    return `${status.padEnd(10)} ${r.slot.padEnd(width)} <- ${r.frame}.png${fallback}${skipped}`
   })
 }

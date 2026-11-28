@@ -46,8 +46,8 @@ const goodShot = (shade = 200) => png(576, 288, (x, y) => (x < 40 && y < 20 ? [0
 const flatShot = () => png(576, 288, (x, y) => (x < 40 && y < 20 ? [0, 200, 0, 255] : [0, 0, 0, 255]))
 
 const TWO: readonly ShotSlot[] = [
-  { slot: '01-a.png', frame: 'a', what: 'frame a' },
-  { slot: '02-b.png', frame: 'b', what: 'frame b' },
+  { slot: '01-a.png', frames: ['a'], what: 'frame a' },
+  { slot: '02-b.png', frames: ['b', 'b-later'], what: 'frame b' },
 ]
 
 describe('fillSlots', () => {
@@ -93,8 +93,26 @@ describe('fillSlots', () => {
     expect(describeResults(results, TWO, true)[0]).toMatch(/^would copy/)
   })
 
+  it('takes the first choice when it is there, and otherwise the fallback, marked so it gets a second look', () => {
+    writeFileSync(join(lens, 'b-later.png'), goodShot(90))
+    const fallback = fillSlots(TWO, lens, shots)[1]!
+    expect(fallback).toMatchObject({ status: 'copied', frame: 'b-later', fallback: true })
+    expect(describeResults([fallback], TWO)[0]).toContain('(fallback: check it shows frame b)')
+    writeFileSync(join(lens, 'b.png'), goodShot(150))
+    expect(fillSlots(TWO, lens, shots)[1]).toMatchObject({ status: 'copied', frame: 'b', fallback: false })
+    expect(readFileSync(join(shots, '02-b.png')).equals(goodShot(150))).toBe(true)
+  })
+
+  it('falls back past a refused first choice, and names what it refused', () => {
+    writeFileSync(join(lens, 'b.png'), flatShot())
+    writeFileSync(join(lens, 'b-later.png'), goodShot())
+    const result = fillSlots(TWO, lens, shots)[1]!
+    expect(result).toMatchObject({ status: 'copied', frame: 'b-later', fallback: true })
+    expect(describeResults([result], TWO)[0]).toContain('refused first: b.png:')
+  })
+
   it('swaps one slot\'s frame for a run, and refuses a slot the kit does not have', () => {
-    expect(withFrames(TWO, ['02-b.png=c.png']).map((s) => s.frame)).toEqual(['a', 'c'])
+    expect(withFrames(TWO, ['02-b.png=c.png']).map((s) => s.frames)).toEqual([['a'], ['c']])
     expect(() => withFrames(TWO, ['09-x.png=a'])).toThrow('no slot 09-x.png')
     expect(() => withFrames(TWO, ['02-b.png'])).toThrow('<slot>=<frame>')
   })
@@ -104,7 +122,11 @@ describe("Sev's slot map", () => {
   it('fills exactly the seven shots of the kit, in its order, each from its own session frame', () => {
     const listing = parseListing(readFileSync(resolve(APP, 'docs/hub-listing.md'), 'utf8'))
     expect(SLOTS.map((s) => `hub/shots/${s.slot}`)).toEqual(listing.shots)
-    expect(new Set(SLOTS.map((s) => s.frame)).size).toBe(SLOTS.length)
-    for (const s of SLOTS) expect(s.frame, s.slot).toMatch(/^[a-z][a-z0-9-]*$/)
+    const frames = SLOTS.flatMap((s) => s.frames)
+    expect(new Set(frames).size).toBe(frames.length)
+    for (const s of SLOTS) {
+      expect(s.frames.length, s.slot).toBeGreaterThan(0)
+      for (const frame of s.frames) expect(frame, s.slot).toMatch(/^[a-z][a-z0-9-]*$/)
+    }
   })
 })
