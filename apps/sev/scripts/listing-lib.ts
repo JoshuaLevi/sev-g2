@@ -1,5 +1,5 @@
 // The Even Hub listing rules that the app's check:listing script checks, as plain functions so the
-// tests can feed them made-up input. The same file in apps/work, apps/risk, apps/sev and apps/tilt.
+// tests can feed them made-up input. The same file in each of our Hub apps.
 // No imports beyond node: Node runs this file directly (type stripping), so it must stay erasable
 // TypeScript without extension-less imports.
 import { inflateSync } from 'node:zlib'

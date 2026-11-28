@@ -33,7 +33,7 @@ describe('one deployed origin', () => {
 })
 
 describe('the checklists', () => {
-  for (const file of ['docs/joshua-tonight.md', 'SETUP.md', 'README.md']) {
+  for (const file of ['docs/hardware-test.md', 'SETUP.md', 'README.md']) {
     it(`${file}: every npm run script exists, every variable it fills is listed, every file it names is there`, () => {
       const text = read(file)
       for (const [, name] of text.matchAll(/npm run ([a-z][\w:-]*)/g)) expect(scripts, `${file}: npm run ${name}`).toContain(name)
@@ -45,23 +45,6 @@ describe('the checklists', () => {
       for (const [, path] of text.matchAll(/`(?:apps\/sev\/)?((?:docs|scripts|server|sql)\/[\w./-]+\.\w+|slack-manifest(?:-step1)?\.yml)/g)) if (!path!.startsWith('docs/measured/')) expect(existsSync(resolve(APP, path!)) || existsSync(resolve(APP, '../..', path!)), `${file}: ${path}`).toBe(true)
     })
   }
-
-  it('tonight\'s steps are numbered 1 to n without a gap, and the checks write only in #sev-test', () => {
-    const text = read('docs/joshua-tonight.md')
-    const numbers = [...text.matchAll(/^(\d+)\. \*\*/gm)].map((m) => Number(m[1]))
-    expect(numbers.length).toBeGreaterThanOrEqual(5)
-    expect(numbers).toEqual(numbers.map((_, i) => i + 1))
-    expect(text).toContain('Nothing is written in `#inc-price-feed`')
-    // Events go on only after the server runs with the signing secret (the redeploy), and the loop after both.
-    const at = (words: string) => {
-      const i = text.indexOf(words)
-      expect(i, words).toBeGreaterThanOrEqual(0)
-      return i
-    }
-    expect(at('"slack":"ready","events":"ready"')).toBeLessThan(at('pbcopy < apps/sev/slack-manifest.yml'))
-    expect(at('pbcopy < apps/sev/slack-manifest.yml')).toBeLessThan(at('**The whole loop, once.**'))
-    expect(at('**Two channels.**')).toBeLessThan(at('**The whole loop, once.**'))
-  })
 })
 
 describe('the env list', () => {

@@ -217,7 +217,7 @@ export function createRenderer({ bridge, log, loadImage, timeouts, startTimer = 
     for (const t of texts) if (!waiting.has(t.name)) waiting.set(t.name, at)
     // Heartbeat renders arrive about once a second but a little early or late, and the follow-up
     // timer can be throttled in a background WebView. Without slack a beat 20 ms early skips a
-    // whole second, so held texts crawled in at one per two seconds (22 Nov, Cue's brief).
+    // whole second, so held texts crawled in at one per two seconds.
     const wait = lastTextAt + paceMs - paceSlack - at
     if (wait > 0) {
       // Too soon for any text: images (a new candle, a frame) go now, the texts at the next turn.

@@ -15,7 +15,7 @@
 //   ACCESS_CODE            the deployment's access code
 //   MEASURE_SENDER_TOKEN   the second account's user token for the Sev Slack app (that account,
 //                          a collaborator on the app, installs it and copies its User OAuth Token:
-//                          docs/joshua-tonight.md)
+//                          SETUP.md, section 7)
 //   MEASURE_CHANNEL        the test channel, id or name (default sev-test); both accounts in it
 //   SEV_URL                default https://headsup-sev.vercel.app
 //   MEASURE_RUNS           10-20, default 12

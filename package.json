@@ -1,0 +1,31 @@
+{
+  "name": "sev-g2",
+  "private": true,
+  "type": "module",
+  "description": "Incident updates in one tap or one sentence: an incident session on the Even G2, Slack posts as you after a confirm, Claude via OpenRouter for spoken updates, postmortem draft in Google Drive and a review slot in Calendar.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/JoshuaLevi/sev-g2.git"
+  },
+  "workspaces": [
+    "packages/core",
+    "packages/server",
+    "apps/sev"
+  ],
+  "scripts": {
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present"
+  },
+  "devDependencies": {
+    "@evenrealities/evenhub-cli": "^0.2.0",
+    "@evenrealities/evenhub-simulator": "^0.9.5",
+    "@types/node": "^22.20.5",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0",
+    "vite": "^5.4.0",
+    "vitest": "^2.1.9"
+  }
+}

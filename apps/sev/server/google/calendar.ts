@@ -1,7 +1,7 @@
 // Google Calendar for the postmortem review: busy times through freeBusy (calendar.freebusy:
 // "View your availability", it never sees event titles), then one event on the wearer's own
 // primary calendar (calendar.events.owned), with no attendees and sendUpdates=none, so nobody
-// gets an invitation. The event body follows Cue's createBlock (apps/work/server/google/calendar.ts).
+// gets an invitation. The event body follows the createBlock of another of our apps.
 // https://developers.google.com/workspace/calendar/api/v3/reference/freebusy/query
 // https://developers.google.com/workspace/calendar/api/v3/reference/events/insert
 import type { Span } from '../../shared/slots'

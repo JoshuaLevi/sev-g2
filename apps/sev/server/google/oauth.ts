@@ -1,5 +1,5 @@
 // Google sign-in on a normal browser page (Google refuses the Even app's WebView). Copied from
-// apps/work/server/google/oauth.ts (Cue) with three changes: Sev's three scopes, the refresh
+// another of our apps with three changes: Sev's three scopes, the refresh
 // and access tokens sealed with SEV_TOKEN_KEY before they reach the store, and Sev's own store
 // keys. The phone page shows a pairing code; /api/google/connect redeems it and sends the
 // browser to Google; the callback keeps the tokens for that device. Tokens never leave the server.

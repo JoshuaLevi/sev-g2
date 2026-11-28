@@ -1,4 +1,4 @@
-// Copied from apps/work/shared/time.ts (Cue), plus clockSeconds for a Slack message's own time:
+// Copied from another of our apps, plus clockSeconds for a Slack message's own time:
 // time words and zone arithmetic. Pure.
 
 export const MINUTE = 60_000

@@ -1,4 +1,4 @@
-// A candle chart for the lens, shared by Margin and Tilt. Flat bodies of 7 px and wicks of 3 px:
+// A candle chart for the lens. Flat bodies of 7 px and wicks of 3 px:
 // hairlines vanish on the waveguide (raster.ts). Rising candles are MID and falling ones DIM, so
 // LIT stays free for the level that matters (a stop). Levels are dashed lines of 3 px. A pinned
 // level is always in view: when it is near (within `maxSpan` of the newest close, and close enough

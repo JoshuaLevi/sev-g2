@@ -7,7 +7,7 @@ Fill in **Result** with `pass` or `fail` for each row, and a few words in **Note
 ## Before you start
 
 - G2 and R1 paired with the phone; the Even app signed in with the account that has the Sev beta invitation.
-- The deployed server is ready: `curl -s https://headsup-sev.vercel.app/api/health` shows `"slack":"ready","events":"ready","google":"ready"`, and `npm run smoke:live` passed (docs/joshua-tonight.md).
+- The deployed server is ready: `curl -s https://headsup-sev.vercel.app/api/health` shows `"slack":"ready","events":"ready","google":"ready"`, and `npm run smoke:live` passed.
 - The second account at hand on a laptop or another phone, in `#sev-test`.
 - Test posts go to `#sev-test`, never to `#inc-price-feed`: on the phone page set the channel prefix to `sev-` for this sheet, and back to `inc-` after.
 - Nobody else's voice in the room for rows 1-12; row 13 wants a normal room on purpose.

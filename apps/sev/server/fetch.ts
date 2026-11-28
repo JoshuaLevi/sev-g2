@@ -1,5 +1,5 @@
 // The one HTTP shape the integrations use, so tests can fake every outside call. Adapted from
-// apps/work/server/fetch.ts (Cue): the same timeout helper and safe error, with Sev's services.
+// another of our apps: the same timeout helper and safe error, with Sev's services.
 export type Fetch = (input: string, init?: RequestInit) => Promise<Response>
 
 export const realFetch: Fetch = (input, init) => fetch(input, init)

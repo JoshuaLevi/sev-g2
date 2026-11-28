@@ -1,4 +1,4 @@
-// Copied from apps/work/src/phone/dom.ts (Cue): minimal DOM helpers. Text always goes through
+// Copied from another of our apps: minimal DOM helpers. Text always goes through
 // text nodes: channel and people names come from Slack and must never become markup.
 type Attrs = Readonly<Record<string, string>>
 

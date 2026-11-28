@@ -12,7 +12,7 @@
 //
 // LISTING_BASE=http://localhost:<port> checks the two pages on another server (a local one before
 // a deploy) with the same paths. Exits 1 when anything failed, after printing every result.
-// The same script in apps/work, apps/risk and apps/sev; apps/tilt has it as check-listing.ts.
+// The same script in our other Hub apps.
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'

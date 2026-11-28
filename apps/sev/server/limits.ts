@@ -1,4 +1,4 @@
-// Copied from apps/work/server/limits.ts (Cue), unchanged: a small in-memory rate limit for
+// Copied from another of our apps, unchanged: a small in-memory rate limit for
 // guessable inputs (pairing codes). Per process: on Vercel each warm instance counts on its
 // own, which is enough to stop casual guessing.
 export function createLimiter(max: number, windowMs: number, now: () => number) {

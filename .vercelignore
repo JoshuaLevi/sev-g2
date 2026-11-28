@@ -1,0 +1,14 @@
+# A CLI deploy runs from the repo root and uploads everything not listed here.
+# Vercel does not read .gitignore for CLI uploads, so local secrets must be excluded here.
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+# Local sessions and any other local app data
+**/.data/
+**/*.session
+# One-off scripts and local captures
+**/*.tmp.*
+**/demo/verify*/

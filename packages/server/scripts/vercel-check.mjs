@@ -3,7 +3,7 @@
 // /api/health and 401 from /api/me/status without a device secret. Then it proves the access
 // gate on the same bundle, as Vercel runs it (VERCEL=1): without ACCESS_CODE a registered device
 // gets 503 and /api/health says why; with a code (made here, never printed) it gets 403 until it
-// is admitted. An app that encrypts user data (DATA_ENCRYPTION_KEY, Cue) gets a made-up key for
+// is admitted. An app that encrypts user data (DATA_ENCRYPTION_KEY) gets a made-up key for
 // the gated run and must report it in /api/health without showing it. No keys needed; Supabase
 // is switched off, so the store is the bundle's /tmp file.
 //   npm run vercel:check        (in an app folder)

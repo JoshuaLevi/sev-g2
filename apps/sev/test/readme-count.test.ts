@@ -1,6 +1,6 @@
 // The README says how many tests `npm test` runs in apps/sev. This keeps that number honest:
 // `vitest list` collects every test without running one, and each "runs N tests" in the README
-// must name that count (this test included). The same check as Margin's.
+// must name that count (this test included).
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'

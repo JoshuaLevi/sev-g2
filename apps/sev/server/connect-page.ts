@@ -1,5 +1,5 @@
 // The sign-in pages for a normal browser (Google refuses the Even app's WebView, and Slack's
-// OAuth wants a real browser too). Adapted from apps/work/server/connect-page.ts (Cue): one
+// OAuth wants a real browser too). Adapted from another of our apps: one
 // form per service that takes the pairing code, plus the result page, in the site's frame
 // (server/site/page.ts). Every dynamic value is escaped.
 import { APP_NAME } from '../shared/brand'

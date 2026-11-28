@@ -1,5 +1,5 @@
-// A countdown ring for the lens: a lit arc that empties over a period (Sev's update cadence,
-// Tilt's pause), the minutes left in the middle in the pixel font, a solid mid disc with the
+// A countdown ring for the lens: a lit arc that empties over a period (an update
+// cadence, a pause), the minutes left in the middle in the pixel font, a solid mid disc with the
 // digits cut out when the time is up, and a solid lit disc with LATE cut out after that.
 // Strokes are at least 3 px; flat fills on LIT, MID and DIM; no blinking. The key carries
 // the whole picture, so an app sends a new image only when the key changes: with whole

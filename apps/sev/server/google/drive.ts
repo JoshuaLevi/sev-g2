@@ -1,7 +1,7 @@
 // Google Drive with the drive.file scope: Sev can create files and see only the files it
 // created, nothing else in the wearer's Drive. The postmortem draft goes up as HTML and Drive
 // converts it to a Google Doc (multipart upload, metadata first, then the media).
-// Copied from apps/work/server/google/drive.ts (Cue) createDoc and appFileCount.
+// createDoc and appFileCount, copied from another of our apps.
 // https://developers.google.com/workspace/drive/api/guides/manage-uploads
 import { randomToken } from '@headsup/server/pairing'
 import { ServiceError, type Fetch } from '../fetch'

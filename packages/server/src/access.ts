@@ -220,7 +220,7 @@ export function createAccessGate(store: Store, env: Env, now: () => number): Acc
 export type AccessVars = { access: 'open' | 'admitted' | 'demo' }
 
 export interface RequireAccessOptions {
-  /** Requests the app can answer without any key or user data (Margin's server-side DEMO). */
+  /** Requests the app can answer without any key or user data (a server-side DEMO). */
   readonly demo?: (c: Context) => boolean
 }
 

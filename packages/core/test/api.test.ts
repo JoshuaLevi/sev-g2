@@ -50,8 +50,8 @@ describe('api client', () => {
     await expect(api.get('/b')).rejects.toThrow('Bad focus')
     await expect(api.get('/nope')).rejects.toMatchObject({ status: 404 })
 
-    const dead = connectApi({ base: BASE, store: memoryStore(), name: 'Cue', fetcher: (async () => Promise.reject(new TypeError('fetch failed'))) as unknown as typeof fetch })
-    await expect(dead).rejects.toEqual(new ApiError(0, 'Cannot reach the Cue server'))
+    const dead = connectApi({ base: BASE, store: memoryStore(), name: 'Sev', fetcher: (async () => Promise.reject(new TypeError('fetch failed'))) as unknown as typeof fetch })
+    await expect(dead).rejects.toEqual(new ApiError(0, 'Cannot reach the Sev server'))
 
     // A fetch that never answers is cut by the timer it was given, not the SDK's shadow timers.
     const hung = (async (_: unknown, init: RequestInit) => new Promise((_, reject) => init.signal?.addEventListener('abort', () => reject(new Error('aborted'))))) as unknown as typeof fetch
@@ -61,7 +61,7 @@ describe('api client', () => {
       queueMicrotask(fn)
       return () => undefined
     }
-    await expect(connectApi({ base: BASE, store: memoryStore(), name: 'Margin', fetcher: hung, startTimer, timeoutMs: 12_345 })).rejects.toThrow('The Margin server did not answer')
+    await expect(connectApi({ base: BASE, store: memoryStore(), name: 'Sev', fetcher: hung, startTimer, timeoutMs: 12_345 })).rejects.toThrow('The Sev server did not answer')
     expect(timers).toEqual([12_345])
   })
 
@@ -72,12 +72,12 @@ describe('api client', () => {
     })
     const store = memoryStore()
     await store.set(SECRET_KEY, 'stale')
-    const api = await connectApi({ base: BASE, store, name: 'Margin', fetcher: server.fetcher, reRegister: true })
+    const api = await connectApi({ base: BASE, store, name: 'Sev', fetcher: server.fetcher, reRegister: true })
     expect(await api.get('/api/me/x')).toEqual({ ok: true })
     expect(await store.get(SECRET_KEY)).toBe('secret-1')
     known = 'nobody'
     await expect(api.get('/api/me/x')).rejects.toMatchObject({ status: 401 })
-    const plain = await connectApi({ base: BASE, store: memoryStore(), name: 'Cue', fetcher: server.fetcher })
+    const plain = await connectApi({ base: BASE, store: memoryStore(), name: 'Sev', fetcher: server.fetcher })
     await expect(plain.get('/api/me/x')).rejects.toMatchObject({ status: 401 })
     expect(await plain.bytes('/api/me/photo/1')).toBeNull()
   })
@@ -91,7 +91,7 @@ describe('api client, parallel 401s', () => {
     })
     const store = memoryStore()
     await store.set(SECRET_KEY, 'stale')
-    const api = await connectApi({ base: BASE, store, name: 'Cue', fetcher: server.fetcher, reRegister: true })
+    const api = await connectApi({ base: BASE, store, name: 'Sev', fetcher: server.fetcher, reRegister: true })
     known = 'secret-1'
     expect(await Promise.all([api.get('/api/me/x'), api.get('/api/me/x'), api.get('/api/me/x')])).toEqual([{ ok: true }, { ok: true }, { ok: true }])
     expect(server.calls.filter((c) => c.url.endsWith('/api/devices'))).toHaveLength(1)
@@ -104,7 +104,7 @@ describe('api client, backup store (simulator)', () => {
     const server = fakeServer()
     const store = memoryStore()
     const backup = memoryStore()
-    await connectApi({ base: BASE, store, backup, name: 'Cue', fetcher: server.fetcher })
+    await connectApi({ base: BASE, store, backup, name: 'Sev', fetcher: server.fetcher })
     expect(await backup.get(SECRET_KEY)).toBe('secret-1')
   })
 
@@ -113,7 +113,7 @@ describe('api client, backup store (simulator)', () => {
     const backup = memoryStore()
     await backup.set(SECRET_KEY, 'kept-secret')
     const store = memoryStore()
-    const api = await connectApi({ base: BASE, store, backup, name: 'Cue', fetcher: server.fetcher })
+    const api = await connectApi({ base: BASE, store, backup, name: 'Sev', fetcher: server.fetcher })
     await api.get('/api/me/board')
     expect(server.calls.filter((c) => c.url.endsWith('/api/devices'))).toHaveLength(0)
     expect(server.calls[0]!.headers.Authorization).toBe('Bearer kept-secret')
@@ -126,7 +126,7 @@ describe('api client, backup store (simulator)', () => {
     await store.set(SECRET_KEY, 'host-secret')
     const backup = memoryStore()
     await backup.set(SECRET_KEY, 'old-secret')
-    await connectApi({ base: BASE, store, backup, name: 'Cue', fetcher: server.fetcher })
+    await connectApi({ base: BASE, store, backup, name: 'Sev', fetcher: server.fetcher })
     expect(await backup.get(SECRET_KEY)).toBe('host-secret')
   })
 
@@ -134,7 +134,7 @@ describe('api client, backup store (simulator)', () => {
     const server = fakeServer()
     const broken = { get: async () => { throw new Error('no storage') }, set: async () => { throw new Error('no storage') } }
     const store = memoryStore()
-    await connectApi({ base: BASE, store, backup: broken, name: 'Cue', fetcher: server.fetcher })
+    await connectApi({ base: BASE, store, backup: broken, name: 'Sev', fetcher: server.fetcher })
     expect(await store.get(SECRET_KEY)).toBe('secret-1')
   })
 })

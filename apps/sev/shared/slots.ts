@@ -1,6 +1,6 @@
 // The postmortem review slot: the first free 30 minutes in working hours on the next three
-// working days after the incident, never over an existing event. Adapted from Cue's
-// apps/work/shared/slots.ts (findSlot): same walk over busy spans, with configurable hours and
+// working days after the incident, never over an existing event. Adapted from the
+// findSlot of another of our apps: same walk over busy spans, with configurable hours and
 // the search starting on the next working day, so the team has time to read the draft. Pure.
 import { addDays, isoDate, MINUTE, weekday, zonedTime } from './time'
 

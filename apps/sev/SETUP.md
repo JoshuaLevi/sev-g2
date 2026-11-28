@@ -22,7 +22,7 @@ scripts/env-from-clipboard.sh sev <VARIABLE>
 
 ## Slack checklist
 
-Everything else is in place: Sev runs on https://headsup-sev.vercel.app with Google, Claude and the access code. Only Slack is missing. [docs/joshua-tonight.md](docs/joshua-tonight.md) has the exact order with every command: workspace, the app from `slack-manifest-step1.yml`, install, the values into `.env`, Vercel, events on with `slack-manifest.yml`, the second account, then `npm run smoke:live` for the whole loop at once. Sections 5 to 7 below explain each part.
+Everything else is in place: Sev runs on https://headsup-sev.vercel.app with Google, Claude and the access code. Only Slack is missing. The order: workspace, the app from `slack-manifest-step1.yml`, install, the values into `.env`, Vercel, events on with `slack-manifest.yml`, the second account, then `npm run smoke:live` for the whole loop at once. Sections 5 to 7 below explain each part.
 
 ## 1. Two local secrets
 
@@ -30,7 +30,7 @@ Everything else is in place: Sev runs on https://headsup-sev.vercel.app with Goo
 cd apps/sev
 # Encrypts the Slack and Google tokens at rest (32 random bytes, base64). Never shown.
 openssl rand -base64 32 | tr -d '\n' | pbcopy && ../../scripts/env-from-clipboard.sh sev SEV_TOKEN_KEY
-# The access code: reuse the one the other apps use, copied from Cue's .env without showing it
+# The access code: reuse the one the other apps use, copied from their .env without showing it
 # (or make a new one: openssl rand -base64 18 | tr -d '\n' | pbcopy && ../../scripts/env-from-clipboard.sh sev ACCESS_CODE).
 grep -q '^ACCESS_CODE=' .env 2>/dev/null || grep '^ACCESS_CODE=' ../work/.env >> .env
 ```
@@ -48,7 +48,7 @@ npm run smoke:claude         # anthropic/claude-opus-5.5 is listed, one formatte
 npm run eval:claude          # 17 spoken updates against the real model, graded; about $0.08 a run
 ```
 
-Claude runs as `anthropic/claude-opus-5.5` on OpenRouter with low effort and a JSON schema. Measured: 17 of 17 eval cases pass, median 1.9 s and slowest 2.2 s per draft (the lens waits 6 s), about $0.005 per spoken update (925 prompt and 48 output tokens; OpenRouter routed it to Claude Platform on AWS). If `smoke:claude` says the model is not listed or takes more than 6 s, set `SEV_CLAUDE_MODEL=anthropic/claude-sonnet-5.5` (the model Cue uses) in `.env` and on Vercel, and run `eval:claude` again. Privacy settings at https://openrouter.ai/settings/privacy apply (Sev also sends `provider.data_collection: deny` on every call).
+Claude runs as `anthropic/claude-opus-5.5` on OpenRouter with low effort and a JSON schema. Measured: 17 of 17 eval cases pass, median 1.9 s and slowest 2.2 s per draft (the lens waits 6 s), about $0.005 per spoken update (925 prompt and 48 output tokens; OpenRouter routed it to Claude Platform on AWS). If `smoke:claude` says the model is not listed or takes more than 6 s, set `SEV_CLAUDE_MODEL=anthropic/claude-sonnet-5.5` in `.env` and on Vercel, and run `eval:claude` again. Privacy settings at https://openrouter.ai/settings/privacy apply (Sev also sends `provider.data_collection: deny` on every call).
 
 ## 3. Supabase table
 
@@ -108,10 +108,10 @@ Slack only accepts `https` for redirect and request URLs, so Slack sign-in and e
 
 ## 8. Google OAuth client "Sev server"
 
-Our deployment uses Sev's own External project `heads-up-sev` (next section), so any Google account can connect. The first client lived in `heads-up-work` (Internal, shared with Cue); the steps below make such an Internal client again, for a team that only signs in with its own Workspace accounts:
+Our deployment uses Sev's own External project `heads-up-sev` (next section), so any Google account can connect. The first client lived in `heads-up-work` (Internal, shared with another app); the steps below make such an Internal client again, for a team that only signs in with its own Workspace accounts:
 
 1. https://console.cloud.google.com/auth/clients?project=heads-up-work > **Create client** > Web application, name `Sev server`. Authorized redirect URIs: `https://headsup-sev.vercel.app/api/google/callback` and `http://localhost:8796/api/google/callback`. Create.
-2. https://console.cloud.google.com/auth/scopes?project=heads-up-work > Add or remove scopes: make sure these three are in the list (add `calendar.freebusy`; the other two are there for Cue): `https://www.googleapis.com/auth/drive.file` (the postmortem draft, Sev sees only its own files), `https://www.googleapis.com/auth/calendar.freebusy` (when you are busy, no titles), `https://www.googleapis.com/auth/calendar.events.owned` (one review event on your own calendar). Save.
+2. https://console.cloud.google.com/auth/scopes?project=heads-up-work > Add or remove scopes: make sure these three are in the list (add `calendar.freebusy`; the other two are there for another app): `https://www.googleapis.com/auth/drive.file` (the postmortem draft, Sev sees only its own files), `https://www.googleapis.com/auth/calendar.freebusy` (when you are busy, no titles), `https://www.googleapis.com/auth/calendar.events.owned` (one review event on your own calendar). Save.
 3. Copy the client id and secret: `../../scripts/env-from-clipboard.sh sev GOOGLE_CLIENT_ID`, same for `GOOGLE_CLIENT_SECRET`; add both on Vercel and redeploy.
 4. `PUBLIC_URL=https://headsup-sev.vercel.app npm run smoke:google`: the client is accepted and the redirect URI to register. After you connect Google on the phone page it also checks free/busy and Drive, read-only.
 
@@ -119,7 +119,7 @@ An Internal project admits only accounts of its Workspace. Slack works without G
 
 ### Sev's own Google project, so jurors can connect Google
 
-Done for our deployment: project `heads-up-sev`, External, In production, not verified; its client is in `apps/sev/.env` and on Vercel, and `npm run smoke:google` accepts it. The steps below are for making it again. An Internal consent screen admits only accounts of our Workspace, and the user type belongs to the whole project, so switching `heads-up-work` to External would also expose Cue's restricted Gmail scopes. Sev therefore gets its own project (https://support.google.com/cloud/answer/15549945):
+Done for our deployment: project `heads-up-sev`, External, In production, not verified; its client is in `apps/sev/.env` and on Vercel, and `npm run smoke:google` accepts it. The steps below are for making it again. An Internal consent screen admits only accounts of our Workspace, and the user type belongs to the whole project, so switching `heads-up-work` to External would also expose another app's restricted Gmail scopes. Sev therefore gets its own project (https://support.google.com/cloud/answer/15549945):
 
 1. https://console.cloud.google.com/projectcreate, name `heads-up-sev` (the forgewise.ai organisation is fine).
 2. Enable https://console.cloud.google.com/apis/library/calendar-json.googleapis.com and https://console.cloud.google.com/apis/library/drive.googleapis.com for that project.
@@ -139,7 +139,7 @@ Done for our deployment: project `heads-up-sev`, External, In production, not ve
 
 ## The Slack loop, end to end (the go/no-go check)
 
-First, without glasses: `npm run smoke:live` passes ([docs/joshua-tonight.md](docs/joshua-tonight.md) step 8). Then on the deployed server with the beta build:
+First, without glasses: `npm run smoke:live` passes. Then on the deployed server with the beta build:
 
 1. Open Sev with the phone unlocked; it shows `Follow which incident?`. Tap `#inc-price-feed`, then `Post notice` (or `No notice`).
 2. From the second account in Slack: `@Joshua ETA?` in `#inc-price-feed`. Start a stopwatch. The card should be on the lens within 5 s (Slack's event plus one 3-5 s poll). In the Vercel logs: `slack event stored in <ms> ms` (well under 3000).

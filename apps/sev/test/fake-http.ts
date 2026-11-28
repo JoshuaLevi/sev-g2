@@ -1,4 +1,4 @@
-// Copied from apps/work/test/fake-http.ts (Cue): a fake fetch that answers by URL and records
+// Copied from another of our apps: a fake fetch that answers by URL and records
 // every call, so each integration is tested against the official request shape without a network.
 import type { Fetch } from '../server/fetch'
 

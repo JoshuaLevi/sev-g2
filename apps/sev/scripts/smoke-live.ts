@@ -1,5 +1,5 @@
 // npm run smoke:live: the whole Slack loop against the deployed server, in one command, once the
-// Slack app exists (docs/joshua-tonight.md). First every read-only check of smoke:slack, then
+// Slack app exists (SETUP.md). First every read-only check of smoke:slack, then
 // once in #sev-test: the second account mentions the wearer, the card is on the server, a double
 // Post tap replies once in the thread, as the wearer. Writes two messages in #sev-test, never in
 // #inc-price-feed. Costs nothing (no model call). Prints no token or secret.
@@ -29,7 +29,7 @@ async function main(): Promise<void> {
   console.log(`smoke:live against ${BASE}`)
   const keys = await checkSlack({ base: BASE, clientId: opt('SLACK_CLIENT_ID'), clientSecret: opt('SLACK_CLIENT_SECRET'), signingSecret: opt('SLACK_SIGNING_SECRET'), userToken: opt('SLACK_USER_TOKEN'), fetch })
   show(keys)
-  if (keys.some((l) => l.level === 'FIX')) throw new Error('fix the lines above first (docs/joshua-tonight.md)')
+  if (keys.some((l) => l.level === 'FIX')) throw new Error('fix the lines above first (SETUP.md)')
   const accessCode = opt('ACCESS_CODE')
   if (!accessCode) throw new Error('ACCESS_CODE is not in apps/sev/.env')
   const loop = await liveLoop({

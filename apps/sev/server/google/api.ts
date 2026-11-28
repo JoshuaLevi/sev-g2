@@ -1,4 +1,4 @@
-// Copied from apps/work/server/google/api.ts (Cue), with Sev's two services: authenticated JSON
+// Copied from another of our apps, with Sev's two services: authenticated JSON
 // calls to Google APIs, with errors in safe words.
 import { isAbort, ServiceError, withTimeout, type Fetch } from '../fetch'
 

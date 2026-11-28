@@ -10,10 +10,8 @@ Folder `apps/sev`, package id `ai.forgewise.sev`, made by Forgewise for the Head
 
 ## Film
 
-<!-- FILM SPOT: the film agent replaces the line below with the poster image linked to the film,
-     for example [![Sev, the film](docs/film/poster.jpg)](<film link>), and one line that says which
-     shots are the lens (Even Hub simulator) and which are Slack, Drive and Calendar. -->
-*The film's poster and link go here.*
+<!-- TODO(film): add docs/media/sev-poster.png and docs/media/sev-film.mp4, then rebuild. -->
+[![Sev, the film](../../docs/media/sev-poster.png)](../../docs/media/sev-film.mp4)
 
 ## What sets it apart
 
@@ -58,7 +56,7 @@ What has really been run, and what has not. Each row names its method.
 | The live Slack loop: a mention from a second account becomes a card, a double Post tap makes one threaded reply as the wearer | `npm run smoke:live` against the production server, in `#sev-test` (never in the filmed channel) | passed, one run: the mention became a card on the server (a person wrote it, so that step is not timed), and the double tap made one threaded reply as the wearer 1,369 ms after the tap |
 | A live resolve | one resolve against the production server with Google connected, sent through the device API (not from the lens) | 10.2 s, one run: a Google Doc in Drive, a review slot in Calendar and one Resolved message in Slack |
 | A spoken update formatted by Claude (Opus 5.5 via OpenRouter) | `npm run eval:claude`: 17 spoken updates, graded on status, next update time, words kept and nothing invented; output in `docs/measured/claude-eval.json` | 17 of 17 pass; p50 1.97 s, p95 2.51 s; about $0.005 per update (925 prompt and 48 output tokens, measured with OpenRouter's usage accounting) |
-| Tests | `npm test` in `apps/sev` | runs 250 tests, all green: Slack signatures against Slack's own test vector, events in Slack's documented payloads, two taps at once post once, the eval set, every lens page against the display limits |
+| Tests | `npm test` in `apps/sev` | runs 249 tests, all green: Slack signatures against Slack's own test vector, events in Slack's documented payloads, two taps at once post once, the eval set, every lens page against the display limits |
 | The whole lens flow | `npm run verify:sim` in the Even Hub simulator (DEMO) | walks follow, answer, speak and resolve, with screenshots |
 
 **Not run yet**
@@ -78,7 +76,7 @@ The lens waits at most 6 s for Claude, then offers your words as spoken. An earl
 | --- | --- | --- |
 | Usefulness on G2 | 30% | On call away from the desk, on the call, while sharing your screen ([The moment](#the-moment)). One thing at a time, by fixed rules ([Which card comes first](#which-card-comes-first)). The cadence ring on the calm and quiet pages answers "do I owe an update?" at a glance. |
 | Read and write | 25% | Read: Slack Events API to the card (`server/slack/events.ts`, `shared/rules.ts`). Write: your reply or update posted as you with `chat.postMessage` after the confirm (`server/incidents.ts`), and its Slack reference on the lens (`shared/slack-ref.ts`); at resolve a Google Doc in Drive, an event in Calendar and one Resolved message, each shown on the lens as the service returned it (`server/google/`). Claude via OpenRouter turns one spoken sentence into the team template (`server/claude/format.ts`). |
-| Technical execution | 20% | `npm test` in `apps/sev` runs 250 tests; `npm run verify:sim` walks a whole incident in the simulator; one live run of the Slack loop and one live resolve on production ([Measured](#measured)). |
+| Technical execution | 20% | `npm test` in `apps/sev` runs 249 tests; `npm run verify:sim` walks a whole incident in the simulator; one live run of the Slack loop and one live resolve on production ([Measured](#measured)). |
 | UX for display and voice | 15% | One card, the default under it, a 128 px ring that empties over the update cadence, brightness for hierarchy, a 15 s quiet page ([What is on the lens](#what-is-on-the-lens)). Voice: one sentence, `Heard: ...`, then Claude's draft on the confirm card; silence says `Didn't catch that`. |
 | Business potential and safety | 10% | Every post confirmed with destination and "as <name>", taps ignored for 700 ms after a confirm card appears, only your own words to Claude unless a Slack workspace admin (checked with Slack) allows channel text, data deleted at resolve, never touches your systems ([Safety and privacy](#safety-and-privacy)). For on-call rotations on plain Slack, next to incident.io or Rootly or without them ([Users and rollout](#users-and-rollout)). |
 
@@ -252,4 +250,4 @@ Rollout in three steps: the Even Hub beta with one Slack app per workspace; a Sl
 - Supabase (one key-value table) and Vercel (one function, Paris region)
 - TypeScript, Vite, Hono and `@hono/node-server`, Vitest, tsx
 
-Sev stands on code that is not new. `packages/core` is our glasses library (shell, renderer, gestures, frames, microphone, the countdown ring), extracted from our earlier Even Hub app Next. `packages/server` is our backend kit (access code, pairing, sealing, the atomic store, once-per-tap writes, the OpenRouter client), shared by the apps in this repository. The Google sign-in, Drive and Calendar code, the time helpers and the fake HTTP for tests are adapted from our own Google code in `apps/work`. What is Sev's own lives in `apps/sev`.
+Sev stands on code that is not new. `packages/core` is our glasses library (shell, renderer, gestures, frames, microphone, the countdown ring), extracted from our earlier Even Hub app Next. `packages/server` is our backend kit (access code, pairing, sealing, the atomic store, once-per-tap writes, the OpenRouter client), shared by our Even Hub apps. The Google sign-in, Drive and Calendar code, the time helpers and the fake HTTP for tests are adapted from our own Google code in another of our apps. What is Sev's own lives in `apps/sev`.

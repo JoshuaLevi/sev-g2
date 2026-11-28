@@ -1,5 +1,5 @@
 // Text boxes sized for the firmware font: 27 px lines, about 46 characters across 576 px.
-// Copied from apps/work/src/screens/kit.ts (Cue): box sizes, the pixel-width estimate for right
+// Copied from another of our apps: box sizes, the pixel-width estimate for right
 // alignment, byte-safe list rows, lensText for words from speech or a model, the choice row.
 import { captureLayer, LINE_CHARS, PADDING } from '@headsup/core/screens/layout'
 import type { Brightness, ImageSpec, ScreenSpec, TextSpec } from '@headsup/core/screens/spec'
@@ -34,7 +34,7 @@ export function page(name: string, containers: ScreenSpec['containers'], menu: S
 }
 
 // Rough pixel widths, to push a short value against the right edge of its box (text boxes
-// only align left). Same table as Cue's src/screens/kit.ts and Margin's src/lens/fit.ts:
+// only align left). Same table as in our other apps:
 // a space advances 5 px (simulator 0.9.5), letters are estimated 15-40 % high, so a padded
 // value never wraps. Proposal to move it to core in NOTES-core.md.
 const SPACE_PX = 5

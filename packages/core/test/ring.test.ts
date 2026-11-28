@@ -96,11 +96,11 @@ describe('ringTimer', () => {
   })
 })
 
-describe('ringTimer with a set radius, stroke and cell (Tilt: 144 px, radius 60, 10 px, cell 5)', () => {
-  const tilt = spec({ size: 144, radius: 60, stroke: 10, cell: 5, fraction: 0.5, label: '7' })
+describe('ringTimer with a set radius, stroke and cell (144 px, radius 60, 10 px, cell 5)', () => {
+  const big = spec({ size: 144, radius: 60, stroke: 10, cell: 5, fraction: 0.5, label: '7' })
 
   it('draws the band between radius - stroke and radius', () => {
-    const r = ringTimer(tilt)
+    const r = ringTimer(big)
     expect([r.width, r.height]).toEqual([144, 144])
     // On the band at 12 o clock (y = 72 - 55) it is lit; outside the radius it is off.
     expect(at(r, 72, 72 - 55)).toBe(LIT)
@@ -110,14 +110,14 @@ describe('ringTimer with a set radius, stroke and cell (Tilt: 144 px, radius 60,
   })
 
   it('draws the label at the asked cell when it fits', () => {
-    const r = ringTimer(tilt)
+    const r = ringTimer(big)
     // Cell 5: a digit is 25 px wide and 45 px high, centred.
     const rows = Array.from({ length: 144 }, (_, y) => (at(r, 72, y) === LIT && y > 20 && y < 124 ? y : null)).filter((y): y is number => y !== null)
     expect(Math.max(...rows) - Math.min(...rows)).toBeGreaterThanOrEqual(40)
   })
 
   it('keeps the overrides in the key, and plain keys stay as they were', () => {
-    expect(ringKey(tilt)).toBe('ring-144r60s10c5-counting-500-7')
+    expect(ringKey(big)).toBe('ring-144r60s10c5-counting-500-7')
     expect(ringFromKey('ring-144r60s10c5-counting-500-7')).toEqual({ size: 144, radius: 60, stroke: 10, cell: 5, fraction: 0.5, label: '7', state: 'counting' })
     expect(ringKey(spec({ size: 128, fraction: 0.5, label: '7' }))).toBe('ring-128-counting-500-7')
     expect(ringFromKey('ring-144r80-counting-500-7')).toBeNull()
