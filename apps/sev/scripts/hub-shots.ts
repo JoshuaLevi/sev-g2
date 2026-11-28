@@ -8,8 +8,8 @@
 // Exits 1 when a frame was refused, otherwise with check:listing's own exit code.
 //
 // The copy checks the format only. Look at every copied frame before you remove "to capture" from
-// its row: no DEMO label, no year, and only names of people who gave written consent, by first
-// name only (anyone else shows a role or a made-up display name).
+// its row: no DEMO label, no year; only people who gave written consent appear, by first name;
+// everyone else shows a role or a made-up name.
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -53,7 +53,7 @@ function main(): number {
   const marked = parseListing(readFileSync(resolve(APP, 'docs/hub-listing.md'), 'utf8')).pending
   const toUnmark = filled.filter((r) => marked.includes(`hub/shots/${r.slot}`)).map((r) => r.slot)
   if (toUnmark.length > 0) {
-    console.log(`Look at each before you remove "to capture" from its row in docs/hub-listing.md (no DEMO, no year, a name only with written consent and only the first name): ${toUnmark.join(', ')}`)
+    console.log(`Look at each before you remove "to capture" from its row in docs/hub-listing.md (no DEMO, no year; only people who gave written consent appear, by first name): ${toUnmark.join(', ')}`)
   }
 
   console.log('\nnpm run check:listing')

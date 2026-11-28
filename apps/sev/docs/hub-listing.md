@@ -53,7 +53,7 @@ In the portal, in the order it asks (the store listing as the portal showed it):
 
 ## Screenshots
 
-Seven slots, in upload order, each a real lens frame from the official simulator running Sev against the production server with the real Slack workspace and Google account. No DEMO frame (the made-up walk in `screens/` never goes into the listing), no year, and a name only for someone who gave written consent, and then only their first name; anyone else who writes to the wearer shows a role or a made-up display name. The wearer's own name may show where the lens says "as" (it is the wearer's post).
+Seven slots, in upload order, each a real lens frame from the official simulator running Sev against the production server with the real Slack workspace and Google account. No DEMO frame (the made-up walk in `screens/` never goes into the listing), no year, and only people who gave written consent appear, by first name; everyone else shows a role or a made-up name. The wearer's own name may show where the lens says "as" (it is the wearer's post).
 
 | # | Screen | File | What must fill it |
 | --- | --- | --- | --- |
