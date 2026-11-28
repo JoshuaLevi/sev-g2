@@ -29,7 +29,8 @@
     "shot:phone": "node scripts/phone-shots.mjs",
     "site:images": "node scripts/site-images.mjs",
     "site:assets": "tsx scripts/site-assets.ts",
-    "check:listing": "node scripts/check-listing.mjs"
+    "check:listing": "node scripts/check-listing.mjs",
+    "shots:hub": "tsx scripts/hub-shots.ts"
   },
   "dependencies": {
     "@headsup/core": "*",
