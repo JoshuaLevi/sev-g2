@@ -88,7 +88,7 @@ export function describeResults(results: readonly SlotResult[], slots: readonly 
     const choices = (slot?.frames ?? [r.frame]).map((f) => `${f}.png`).join(' or ')
     const keeps = r.filled ? ' (the slot keeps its earlier frame)' : ''
     const status = r.status === 'copied' && dryRun ? 'would copy' : r.status
-    if (r.status === 'refused') return `${status.padEnd(10)} ${r.slot.padEnd(width)} <- ${choices}: ${r.problems.join('; ')}${keeps}`
+    if (r.status === 'refused') return `${status.padEnd(10)} ${r.slot.padEnd(width)} <- ${r.problems.join('; ')}${keeps}`
     if (r.status === 'missing') return `${status.padEnd(10)} ${r.slot.padEnd(width)} <- ${choices}: not in the session yet, capture ${slot?.what ?? 'it'}${keeps}`
     const fallback = r.fallback ? ` (fallback: check it shows ${slot?.what ?? 'what the row asks'})` : ''
     const skipped = r.problems.length > 0 ? `; refused first: ${r.problems.join('; ')}` : ''
