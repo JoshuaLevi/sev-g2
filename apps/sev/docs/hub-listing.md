@@ -13,7 +13,7 @@ Everything the Hub portal asks for, ready to paste or upload. `npm run check:lis
 
 `npm run check:listing` passes once steps 1 and 2 are done; steps 3 and 4 it cannot see.
 
-In the portal, in the order it asks (the store listing as seen on 22 Nov):
+In the portal, in the order it asks (the store listing as the portal showed it):
 
 | # | Portal field | Value or file |
 | --- | --- | --- |
@@ -47,7 +47,7 @@ In the portal, in the order it asks (the store listing as seen on 22 Nov):
 
 | Field | Choice | Why |
 | --- | --- | --- |
-| Category | Productivity | An incident session for on-call work. The portal's list (seen on 22 Nov): AI, Lifestyle, Productivity, Health, Entertainment, Education, Music, Travel, Utilities. |
+| Category | Productivity | An incident session for on-call work. The portal's list: AI, Lifestyle, Productivity, Health, Entertainment, Education, Music, Travel, Utilities. |
 | Tags | slack, incident, on-call, voice, claude | What it is, where it posts, how you use it (the portal takes up to 5) |
 | Environment | Office; second choice City | The Hub lays the lens shots over its own stock photo. Sev's moments are at the desk with the screen shared, and away from it on call. |
 
