@@ -4,7 +4,7 @@ Sev runs a Slack incident from the Even G2 lens: it shows the one thing that nee
 
 ## Watch the film
 
-[![Sev, the film](docs/media/sev-poster.png)](docs/media/sev-film.mp4)
+[![Sev, the film](docs/media/sev-poster.png)](https://cdn.jsdelivr.net/gh/JoshuaLevi/sev-g2@0e05640/docs/media/sev-film.mp4)
 
 Built for the Heads Up hackathon (Even Realities x TVM Ventures x Daos Hub) by Forgewise. **Track 1, Messaging & News (main track): Slack.** Also entered in **Track 4, AI Assistants & Work**, for Claude, Google Drive and Google Calendar.
 
