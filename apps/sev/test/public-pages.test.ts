@@ -53,13 +53,13 @@ describe('public pages', () => {
     expect(html).not.toMatch(/\b20\d\d\b/)
   })
 
-  it('/ has a slot for the setup video: the link from SEV_SETUP_VIDEO_URL, or a line that it follows at launch', async () => {
+  it('/ links the film from SEV_SETUP_VIDEO_URL, and shows no video line without a valid https link', async () => {
     const video = 'https://example.test/sev/setup.mp4'
-    expect(await (await (await setup({ ...FULL_ENV, SEV_SETUP_VIDEO_URL: video })).app.request('/')).text()).toContain(`<a href="${video}">Watch the setup</a>`)
+    expect(await (await (await setup({ ...FULL_ENV, SEV_SETUP_VIDEO_URL: video })).app.request('/')).text()).toContain(`<a href="${video}">Watch the film</a>`)
     for (const bad of [undefined, 'http://example.test/v.mp4', 'javascript:alert(1)']) {
       const html = await (await (await setup(bad === undefined ? FULL_ENV : { ...FULL_ENV, SEV_SETUP_VIDEO_URL: bad })).app.request('/')).text()
-      expect(html, String(bad)).toContain('A short video of these five steps follows at launch.')
-      expect(html, String(bad)).not.toContain('Watch the setup')
+      expect(html, String(bad)).not.toContain('follows at launch')
+      expect(html, String(bad)).not.toContain('Watch the film')
       expect(html, String(bad)).not.toContain('No invitation yet?')
     }
   })

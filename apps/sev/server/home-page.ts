@@ -95,8 +95,8 @@ export function homePage(options: HomeOptions = {}): string {
   const video = httpsLink(options.videoUrl)
   const support = httpsLink(options.supportUrl)
   const videoSlot = video
-    ? `<p class="slot"><a href="${escapeHtml(video)}">Watch the setup</a>: a fresh install, the phone page, Slack connected and the first card on the lens, in under two minutes.</p>`
-    : '<p class="slot">A short video of these five steps follows at launch.</p>'
+    ? `<p class="slot"><a href="${escapeHtml(video)}">Watch the film</a>: a live incident with a teammate, from the first card on the lens to the postmortem in Drive and the review on the calendar.</p>`
+    : ''
   const rules = RULES.map(([name, words]) => `<div><dt>${escapeHtml(name)}</dt><dd>${escapeHtml(words)}</dd></div>`).join('\n')
   const questions = FAQ.filter(([q]) => HOME_QUESTIONS.includes(q))
     .map(([q, a]) => `<div><h3>${escapeHtml(q)}</h3><p>${escapeHtml(a)}</p></div>`)
