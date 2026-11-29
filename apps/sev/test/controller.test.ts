@@ -472,6 +472,29 @@ describe('setup pages (live path)', () => {
     expect(h.text('about')).toContain('Never a pager')
   })
 
+  // Every new code voids the device's previous one on the server, so a lens that asked for a
+  // code on each setup poll broke the link on the phone page within seconds.
+  it('keeps one pairing code while it is valid instead of asking for a new one every poll', async () => {
+    const backend = offline({})
+    let asked = 0
+    let clock = (): number => T0
+    const h = harness({
+      ...backend,
+      status: async () => ({ ...(await backend.status()), demo: false, slack: { state: 'not-connected', team: null, user: null, scopes: [], problem: null } }),
+      code: async () => {
+        asked += 1
+        return { code: `CODE${asked}`, expiresAt: clock() + 600_000, slackUrl: null, googleUrl: null }
+      },
+    })
+    clock = () => h.now
+    await h.controller.boot()
+    await h.advance(60_000)
+    expect(asked).toBe(1)
+    expect(h.text('one')).toBe('Open the phone page, code CODE1')
+    await h.advance(500_000)
+    expect(asked).toBe(2)
+  })
+
   it('says the server is not reachable, never a black screen', async () => {
     const h = harness(offline({ access: async () => Promise.reject(new Error('Cannot reach the Sev server')) }))
     await h.controller.boot()

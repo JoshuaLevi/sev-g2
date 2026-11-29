@@ -14,7 +14,7 @@ import { NOTHING_HEARD } from '@headsup/core/audio/wav'
 import { followNotice, replyOptions, updateOptions, type ReplyOption, type UpdateOption } from '../../shared/defaults'
 import { elapsed, nextCadence, type Session, type Status } from '../../shared/incident'
 import { ago, clock } from '../../shared/time'
-import type { CardView, ChannelRow, NowView, ResolveResult, StatusView } from '../../shared/types'
+import type { CardView, ChannelRow, NowView, PairCode, ResolveResult, StatusView } from '../../shared/types'
 import { lensDraft } from '../../shared/template'
 import type { SevBackend } from '../backend'
 import type { Capture } from './capture'
@@ -92,6 +92,7 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
   let setupText: [string, string, string] = ['Sev', 'Starting...', ' ']
   let channels: ChannelRow[] = []
   let channelsProblem: string | null = null
+  let pairCode: PairCode | null = null
   let noticeFor: ChannelRow | null = null
   let choice = 0
   let busy = false
@@ -201,7 +202,7 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
       const s = status.slack
       if (s.state === 'off') return setup('Sev · Slack is not set up', s.problem ?? 'The server has no Slack app keys', 'See SETUP.md, step Slack app')
       if (s.state === 'not-connected' || s.state === 'error') {
-        const code = await backend.code().catch(() => null)
+        const code = await currentCode()
         return setup(s.state === 'error' ? 'Sev · connect Slack again' : 'Sev · not connected', code ? `Open the phone page, code ${code.code}` : 'Open the phone page', s.problem ?? 'to connect Slack and Google')
       }
       if (status.session) {
@@ -214,6 +215,17 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
     } catch (error: unknown) {
       setup('Sev · server not reachable', error instanceof Error ? error.message : 'Cannot reach the Sev server', demo ? ' ' : 'Start it: npm run server (or check VITE_API_URL)')
     }
+  }
+
+  /**
+   * The code shown on the setup page. Asked once and kept while it has more than a minute
+   * left: each new code voids the device's previous one on the server, so asking on every
+   * setup poll broke the link the phone page had just shown.
+   */
+  async function currentCode(): Promise<PairCode | null> {
+    if (pairCode && pairCode.expiresAt - deps.now() > 60_000) return pairCode
+    pairCode = await backend.code().catch(() => null)
+    return pairCode
   }
 
   function setup(title: string, one: string, two: string): void {
