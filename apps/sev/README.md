@@ -10,7 +10,6 @@ Folder `apps/sev`, package id `ai.forgewise.sev`, made by Forgewise for the Head
 
 ## Film
 
-<!-- TODO(film): add docs/media/sev-poster.png and docs/media/sev-film.mp4, then rebuild. -->
 [![Sev, the film](../../docs/media/sev-poster.png)](../../docs/media/sev-film.mp4)
 
 ## What sets it apart

@@ -10,7 +10,6 @@ Folder `apps/sev`, package id `ai.forgewise.sev`, made by Forgewise for the Head
 
 ## Film
 
-<!-- TODO(film): add docs/media/sev-poster.png and docs/media/sev-film.mp4, then rebuild. -->
 [![Sev, the film](docs/media/sev-poster.png)](docs/media/sev-film.mp4)
 
 ## What sets it apart
@@ -24,9 +23,9 @@ Folder `apps/sev`, package id `ai.forgewise.sev`, made by Forgewise for the Head
 
 ## The jury path, end to end
 
-What you need: a G2 with the Even app, the Sev beta from our Even Hub invite, the invitation to our Slack workspace Forgewise, the access code from our submission notes, a second Slack account (or another juror) to write the mention, and any Google account for the resolve. The Sev Slack app is installed in Forgewise only, so jurors use it there; a team with its own server makes its own app from the manifest ([SETUP.md](apps/sev/SETUP.md)).
+What you need: a G2 with the Even app, the Sev beta from our Even Hub invite, a Slack workspace (your own, or our invitation to Forgewise), the access code from our submission notes, a second Slack account (or another juror) to write the mention, and any Google account for the resolve. The Sev Slack app is publicly distributable (not listed in the Slack Marketplace), so *Connect Slack* installs it in your own workspace; a team with its own server makes its own app from the manifest ([SETUP.md](apps/sev/SETUP.md)).
 
-1. **Install and join.** In the Even app go to Me > Beta tester and install Sev. Accept the Slack invitation and create a channel whose name starts with `inc-`, for example `#inc-<your name>`, so your test stays apart from other jurors'.
+1. **Install and join.** In the Even app go to Me > Beta tester and install Sev. In your workspace (or in Forgewise after accepting the invitation) create a channel whose name starts with `inc-`, for example `#inc-<your name>`, so your test stays apart from other jurors'.
 2. **Unlock.** Open Sev on the glasses: the lens says `Sev · access code needed`. In the Even app, open Sev's phone page, type the access code and tap **Unlock**. The lens says `Sev · not connected` with a short code.
 3. **Connect Slack and Google.** On the phone page tap **Connect Slack**, open the link in Safari (the code is filled in), **Continue to Slack** and **Allow**: only user permissions, and Sev posts only what you confirm. Then **Connect Google** and sign in. Google first shows "Google hasn't verified this app" because Sev has not been through Google's review yet: tap **Advanced**, then **Go to Sev (unsafe)**, and allow the three things Sev asks for (create files in Drive, of which Sev sees only its own; see when you are busy, without titles or people; create events on your own calendar).
 4. **Follow the incident.** On the lens, `Follow which incident?`: tap your `inc-` channel, then `No notice`. The calm page shows the channel, `Nothing needs you` and the cadence ring.
@@ -53,10 +52,11 @@ What has really been run, and what has not. Each row names its method.
 
 | What | How | Result |
 | --- | --- | --- |
+| A live session with a teammate, from the lens | the Even Hub simulator against the production server, in a real Slack workspace and the wearer's own Google account; filmed | one session of 56 min: a spoken update became a Claude draft (status Identified) and one tap posted it; the teammate's real mention became a card and one tap posted the reply in his thread (tap default, no AI); a second spoken update (Monitoring); Resolve from the lens made the postmortem Doc in Drive, a review slot in Calendar and one Resolved message. Every post went out once, and each Posted card names the same Slack link digits as Slack's own permalink |
 | The live Slack loop: a mention from a second account becomes a card, a double Post tap makes one threaded reply as the wearer | `npm run smoke:live` against the production server, in `#sev-test` (never in the filmed channel) | passed, one run: the mention became a card on the server (a person wrote it, so that step is not timed), and the double tap made one threaded reply as the wearer 1,369 ms after the tap |
 | A live resolve | one resolve against the production server with Google connected, sent through the device API (not from the lens) | 10.2 s, one run: a Google Doc in Drive, a review slot in Calendar and one Resolved message in Slack |
 | A spoken update formatted by Claude (Opus 5.5 via OpenRouter) | `npm run eval:claude`: 17 spoken updates, graded on status, next update time, words kept and nothing invented; output in `docs/measured/claude-eval.json` | 17 of 17 pass; p50 1.97 s, p95 2.51 s; about $0.005 per update (925 prompt and 48 output tokens, measured with OpenRouter's usage accounting) |
-| Tests | `npm test` in `apps/sev` | runs 251 tests, all green: Slack signatures against Slack's own test vector, events in Slack's documented payloads, two taps at once post once, the eval set, every lens page against the display limits |
+| Tests | `npm test` in `apps/sev` | runs 253 tests, all green: Slack signatures against Slack's own test vector, events in Slack's documented payloads, two taps at once post once, the eval set, every lens page against the display limits |
 | The whole lens flow | `npm run verify:sim` in the Even Hub simulator (DEMO) | walks follow, answer, speak and resolve, with screenshots |
 
 **Not run yet**
@@ -76,7 +76,7 @@ The lens waits at most 6 s for Claude, then offers your words as spoken. An earl
 | --- | --- | --- |
 | Usefulness on G2 | 30% | On call away from the desk, on the call, while sharing your screen ([The moment](#the-moment)). One thing at a time, by fixed rules ([Which card comes first](#which-card-comes-first)). The cadence ring on the calm and quiet pages answers "do I owe an update?" at a glance. |
 | Read and write | 25% | Read: Slack Events API to the card (`server/slack/events.ts`, `shared/rules.ts`). Write: your reply or update posted as you with `chat.postMessage` after the confirm (`server/incidents.ts`), and its Slack reference on the lens (`shared/slack-ref.ts`); at resolve a Google Doc in Drive, an event in Calendar and one Resolved message, each shown on the lens as the service returned it (`server/google/`). Claude via OpenRouter turns one spoken sentence into the team template (`server/claude/format.ts`). |
-| Technical execution | 20% | `npm test` in `apps/sev` runs 251 tests; `npm run verify:sim` walks a whole incident in the simulator; one live run of the Slack loop and one live resolve on production ([Measured](#measured)). |
+| Technical execution | 20% | `npm test` in `apps/sev` runs 253 tests; `npm run verify:sim` walks a whole incident in the simulator; a live session with a teammate from the lens (two spoken updates, a thread reply, resolve to Drive and Calendar), plus a scripted Slack loop and resolve on production ([Measured](#measured)). |
 | UX for display and voice | 15% | One card, the default under it, a 128 px ring that empties over the update cadence, brightness for hierarchy, a 15 s quiet page ([What is on the lens](#what-is-on-the-lens)). Voice: one sentence, `Heard: ...`, then Claude's draft on the confirm card; silence says `Didn't catch that`. |
 | Business potential and safety | 10% | Every post confirmed with destination and "as <name>", taps ignored for 700 ms after a confirm card appears, only your own words to Claude unless a Slack workspace admin (checked with Slack) allows channel text, data deleted at resolve, never touches your systems ([Safety and privacy](#safety-and-privacy)). For on-call rotations on plain Slack, next to incident.io or Rootly or without them ([Users and rollout](#users-and-rollout)). |
 
