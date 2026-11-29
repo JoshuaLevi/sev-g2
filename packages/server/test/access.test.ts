@@ -134,6 +134,36 @@ describe('createAccessGate', () => {
     await createAccessGate(store, VERCEL_ENV, () => 0).admit('d', CODE, 'ip')
     expect(await createAccessGate(store, { VERCEL: '1', ACCESS_CODE: 'a-brand-new-code-42' }, () => 0).check('d')).toBe('needed')
   })
+
+  // A second code for the jury, switched off after the judging without touching the owner's devices.
+  describe('JURY_ACCESS_CODE', () => {
+    const JURY = 'jury-7Hq2-mW9x'
+    const WITH_JURY = { ...VERCEL_ENV, JURY_ACCESS_CODE: JURY }
+
+    it('admits a device with the jury code, and the main code still works', async () => {
+      const gate = createAccessGate(memoryStore(), WITH_JURY, () => 0)
+      expect(await gate.admit('juror', JURY, '1.1.1.1')).toMatchObject({ ok: true, view: { admitted: true } })
+      expect(await gate.admit('owner', CODE, '2.2.2.2')).toMatchObject({ ok: true, view: { admitted: true } })
+      expect(await gate.check('juror')).toBe('admitted')
+    })
+
+    it('removing the jury code drops only the jury admissions', async () => {
+      const store = memoryStore()
+      const before = createAccessGate(store, WITH_JURY, () => 0)
+      await before.admit('juror', JURY, '1.1.1.1')
+      await before.admit('owner', CODE, '2.2.2.2')
+      const after = createAccessGate(store, VERCEL_ENV, () => 0)
+      expect(await after.check('juror')).toBe('needed')
+      expect(await after.check('owner')).toBe('admitted')
+      expect(await after.admit('juror2', JURY, '3.3.3.3')).toEqual({ ok: false, status: 403, error: WRONG_CODE })
+    })
+
+    it('ignores a jury code shorter than 12 characters, and never shows it in health', async () => {
+      const gate = createAccessGate(memoryStore(), { ...VERCEL_ENV, JURY_ACCESS_CODE: 'short-1' }, () => 0)
+      expect(await gate.admit('juror', 'short-1', '1.1.1.1')).toEqual({ ok: false, status: 403, error: WRONG_CODE })
+      expect(JSON.stringify(createAccessGate(memoryStore(), WITH_JURY, () => 0).health())).not.toContain(JURY)
+    })
+  })
 })
 
 describe('requireAccess and accessRoutes', () => {

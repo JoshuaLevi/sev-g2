@@ -12,6 +12,7 @@ export const REQUIRED_ENV: Readonly<Record<string, readonly string[]>> = ENV_GRO
 export const OPTIONAL_ENV: Readonly<Record<string, string>> = {
   PUBLIC_URL: 'the local server http://localhost:8796; on Vercel required: https://headsup-sev.vercel.app (Slack needs https)',
   ACCESS_CODE: 'every device may use this server; required on Vercel, at least 12 characters',
+  JURY_ACCESS_CODE: 'no second code; set one (at least 12 characters) for the jury and remove it after the judging',
   PRIVACY_CONTACT: 'the privacy page names "the person who runs this server" instead of an address',
   SEV_README_URL: 'the home page links no README (an https link to it)',
   SEV_SUPPORT_URL: '/support says the support link follows at launch (an https link to the public issue tracker)',

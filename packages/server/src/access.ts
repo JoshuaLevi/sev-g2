@@ -7,6 +7,8 @@
 //   on the Mac, no ACCESS_CODE   open: everything works as before, with a warning in the log
 //   ACCESS_CODE set              every device route needs an admitted device
 //   on Vercel, no valid code     locked: every device route answers 503, /api/health says why
+//   JURY_ACCESS_CODE (optional)  a second code of at least 12 characters, for the jury; removing it
+//                                drops only the devices it admitted
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { Hono, type Context, type MiddlewareHandler } from 'hono'
 import type { Env } from './env'
@@ -169,6 +171,9 @@ export function createAccessGate(store: Store, env: Env, now: () => number): Acc
   const rule = accessRule(env)
   const code = env.ACCESS_CODE?.trim() ?? ''
   const fingerprint = sha256(`heads-up access code\n${code}`).toString('hex').slice(0, 16)
+  const jury = env.JURY_ACCESS_CODE?.trim() ?? ''
+  const juryValid = jury.length >= ACCESS_CODE_MIN_LENGTH && jury !== code
+  const juryFingerprint = juryValid ? sha256(`heads-up jury access code\n${jury}`).toString('hex').slice(0, 16) : null
   const tries = wrongTries(store, now)
   const burst = instanceTries(now, MAX_WRONG_TRIES, WRONG_TRIES_WINDOW_MS)
   /** Admissions never expire while the code stays, so a positive answer can be kept per instance. */
@@ -180,7 +185,7 @@ export function createAccessGate(store: Store, env: Env, now: () => number): Acc
     if (rule.kind !== 'code') return rule.kind
     if (known.has(deviceId)) return 'admitted'
     const admission = await store.get<Admission>(admissionKey(deviceId))
-    if (admission?.code !== fingerprint) return 'needed'
+    if (!admission || (admission.code !== fingerprint && admission.code !== juryFingerprint)) return 'needed'
     if (known.size > 10_000) known.clear()
     known.add(deviceId)
     return 'admitted'
@@ -203,11 +208,13 @@ export function createAccessGate(store: Store, env: Env, now: () => number): Acc
       const keys = [`ip:${sha256(client).toString('hex').slice(0, 16)}`, `device:${deviceId}`]
       if (!burst.take(keys) || (await tries.blocked(keys))) return { ok: false, status: 429, error: TOO_MANY_TRIES }
       const text = typed.trim()
-      if (text.length > MAX_TYPED_LENGTH || !sameSecret(text, code)) {
+      const main = text.length <= MAX_TYPED_LENGTH && sameSecret(text, code)
+      const viaJury = !main && juryFingerprint !== null && text.length <= MAX_TYPED_LENGTH && sameSecret(text, jury)
+      if (!main && !viaJury) {
         await tries.note(keys)
         return { ok: false, status: 403, error: WRONG_CODE }
       }
-      await store.set(admissionKey(deviceId), { at: now(), code: fingerprint } satisfies Admission)
+      await store.set(admissionKey(deviceId), { at: now(), code: main ? fingerprint : juryFingerprint! } satisfies Admission)
       known.add(deviceId)
       burst.clear(keys)
       await tries.clear(keys)
