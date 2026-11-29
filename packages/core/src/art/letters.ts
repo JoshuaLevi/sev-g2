@@ -1,6 +1,6 @@
 // Block capitals A-Z and digits for initials tiles and other lens images. pixel-font.ts is the
 // 9-row clock font with digits only; the lens font cannot be placed inside an image. 5x7
-// cells, each cell a solid square. From Work (21-22 Nov 2026).
+// cells, each cell a solid square.
 import { fillRect, type Raster } from '../glasses/raster'
 
 const L: Readonly<Record<string, readonly string[]>> = {
