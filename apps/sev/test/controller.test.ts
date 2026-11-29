@@ -293,6 +293,29 @@ describe('the card being read stays put', () => {
   })
 })
 
+describe('the update page keeps your choice', () => {
+  // With no card on the lens every poll used to reset the option to the first one, so a tap a
+  // few seconds after swiping to Resolve opened the tap-default update instead.
+  it('a poll without a card does not move the option you swiped to', async () => {
+    const h = harness((demo) => ({ ...demo, now: async () => ({ ...(await demo.now()), card: null }) }))
+    await h.controller.boot()
+    await h.input({ type: 'select', index: 0 })
+    await h.input(down)
+    await h.input(tap)
+    await h.advance(3000)
+    await h.input(tap)
+    expect(h.screen().name).toBe('update')
+    await h.input(down)
+    await h.input(down)
+    const picked = h.text('body')
+    expect(h.text('dots')).toMatch(/^.* 3 of \d+$/)
+    await h.advance(6000)
+    expect(h.screen().name).toBe('update')
+    expect(h.text('body')).toBe(picked)
+    expect(h.text('dots')).toMatch(/^.* 3 of \d+$/)
+  })
+})
+
 describe('hold to speak', () => {
   const holdStart: Gesture = { type: 'holdStart' }
   const holdEnd: Gesture = { type: 'holdEnd' }

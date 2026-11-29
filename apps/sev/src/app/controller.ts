@@ -524,6 +524,9 @@ export function createController(deps: ControllerDeps): GlassesApp & { boot(): P
       shown = { card: next, since: shown.since }
       return
     }
+    // Still no card: nothing changed, so the option the wearer swiped to stays (the update page
+    // opened from calm polls without a card, and every poll used to reset it to the first).
+    if (!shown && !next) return
     const onIt = shown !== null && (now - lastInputAt < HOLD_MS || now - shown.since < HOLD_MS)
     if (onIt) return
     shown = next ? { card: next, since: now } : null
